@@ -161,7 +161,7 @@ export default function ProductDetails({
                   onClick={() => setActiveImg(i)}
                   aria-label={`صورة ${i + 1}`}
                   className={`h-2 rounded-full transition-all ${
-                    i === activeImg ? "w-5 bg-orange-500" : "w-2 bg-navy-950/20"
+                    i === activeImg ? "w-5 bg-blue-600" : "w-2 bg-navy-950/20"
                   }`}
                 />
               ))}
@@ -241,8 +241,8 @@ export default function ProductDetails({
                     onClick={() => setActiveImg(i)}
                     className={`overflow-hidden rounded-xl border transition ${
                       i === activeImg
-                        ? "border-orange-500 ring-2 ring-orange-500/30"
-                        : "border-navy-950/15 hover:border-orange-400"
+                        ? "border-blue-600 ring-2 ring-blue-600/30"
+                        : "border-navy-950/15 hover:border-blue-500"
                     }`}
                     title={v.label}
                   >
@@ -277,8 +277,8 @@ export default function ProductDetails({
                     }
                     className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition ${
                       selected[BOX_OPTION_NAME] === val
-                        ? "border-orange-500 bg-orange-500/10 text-orange-600"
-                        : "border-navy-950/15 text-navy-700 hover:border-orange-400"
+                        ? "border-blue-600 bg-blue-600/10 text-blue-700"
+                        : "border-navy-950/15 text-navy-700 hover:border-blue-500"
                     }`}
                   >
                     <span>{val}</span>
@@ -304,8 +304,8 @@ export default function ProductDetails({
                     }
                     className={`rounded-xl border px-4 py-2 text-sm font-medium transition ${
                       selected[opt.name] === v
-                        ? "border-orange-500 bg-orange-500/10 text-orange-600"
-                        : "border-navy-950/15 text-navy-700 hover:border-orange-400"
+                        ? "border-blue-600 bg-blue-600/10 text-blue-700"
+                        : "border-navy-950/15 text-navy-700 hover:border-blue-500"
                     }`}
                   >
                     {v}
@@ -326,7 +326,7 @@ export default function ProductDetails({
               <div className="inline-flex items-center rounded-xl border border-navy-950/15 bg-white">
                 <button
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="grid h-11 w-11 place-items-center text-navy-700 hover:text-orange-600"
+                  className="grid h-11 w-11 place-items-center text-navy-700 hover:text-blue-700"
                   aria-label="نقص"
                 >
                   <MinusIcon className="h-4 w-4" />
@@ -336,7 +336,7 @@ export default function ProductDetails({
                 </span>
                 <button
                   onClick={() => setQty((q) => q + 1)}
-                  className="grid h-11 w-11 place-items-center text-navy-700 hover:text-orange-600"
+                  className="grid h-11 w-11 place-items-center text-navy-700 hover:text-blue-700"
                   aria-label="زيادة"
                 >
                   <PlusIcon className="h-4 w-4" />
@@ -370,7 +370,7 @@ export default function ProductDetails({
                 <button
                   onClick={add}
                   disabled={outOfStock}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50"
                 >
                   <BagIcon className="h-4 w-4" /> أضف للسلة
                 </button>
@@ -423,7 +423,7 @@ export default function ProductDetails({
             <button
               onClick={add}
               disabled={outOfStock}
-              className="flex items-center justify-center gap-2 rounded-full bg-orange-500 px-6 py-2.5 text-sm font-bold text-white transition active:bg-orange-600 disabled:opacity-50"
+              className="flex items-center justify-center gap-2 rounded-full bg-blue-600 px-6 py-2.5 text-sm font-bold text-white transition active:bg-blue-700 disabled:opacity-50"
             >
               <BagIcon className="h-4 w-4" /> أضف للسلة
             </button>
@@ -523,7 +523,7 @@ function RelatedItem({ product }: { product: Product }) {
   return (
     <Link
       href={`/products/${product.id}`}
-      className="group relative w-36 flex-none rounded-2xl border border-navy-950/10 bg-white p-2.5 transition hover:border-orange-300 hover:shadow-md"
+      className="group relative w-36 flex-none rounded-2xl border border-navy-950/10 bg-white p-2.5 transition hover:border-blue-400 hover:shadow-md"
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-navy-50">
         {product.images[0] && (
@@ -544,7 +544,7 @@ function RelatedItem({ product }: { product: Product }) {
           onClick={onAdd}
           aria-label="أضف للسلة"
           className={`absolute bottom-1.5 left-1.5 grid h-8 w-8 place-items-center rounded-full text-white shadow transition ${
-            added ? "bg-blue-600" : "bg-orange-500 hover:bg-orange-600"
+            added ? "bg-blue-600" : "bg-blue-600 hover:bg-blue-700"
           }`}
         >
           {added ? (

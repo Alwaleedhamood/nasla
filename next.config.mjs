@@ -37,8 +37,8 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
-    // صيغ حديثة أخف بكثير من PNG/JPEG مع الحفاظ على الجودة
-    formats: ["image/avif", "image/webp"],
+    // WebP فقط: أخف بكثير من PNG مع ترميز أسرع من AVIF (أخف على المعالج)
+    formats: ["image/webp"],
     // تخزين النسخ المُحسّنة مدة طويلة (سنة) لتفادي إعادة المعالجة والتحميل البطيء
     minimumCacheTTL: 31536000,
     deviceSizes: [360, 640, 750, 828, 1080, 1200, 1920],
