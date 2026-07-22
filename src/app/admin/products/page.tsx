@@ -1114,14 +1114,14 @@ export default function AdminProductsPage() {
               />
               توصيل مجاني إلى المكتب لهذا المنتج 🎉
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-green-600/30 bg-green-600/5 p-3 text-sm font-medium text-navy-800">
+            <label className="flex items-center gap-2 rounded-xl border border-blue-600/30 bg-blue-600/5 p-3 text-sm font-medium text-navy-800">
               <input
                 type="checkbox"
                 checked={form.freeDeliveryHome}
                 onChange={(e) =>
                   setForm({ ...form, freeDeliveryHome: e.target.checked })
                 }
-                className="h-4 w-4 accent-green-600"
+                className="h-4 w-4 accent-blue-600"
               />
               توصيل مجاني إلى المنزل لهذا المنتج 🎉
             </label>

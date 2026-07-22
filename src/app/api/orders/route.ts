@@ -103,5 +103,9 @@ export async function POST(req: Request) {
   };
   db.orders.push(order);
   await writeDb(db);
-  return NextResponse.json({ ok: true, orderId: order.id }, { status: 201 });
+  // نُرجع الطلب الكامل (بأسعار الخادم المعاد حسابها) حتى تُبنى رسالة واتساب بدقة
+  return NextResponse.json(
+    { ok: true, orderId: order.id, order },
+    { status: 201 }
+  );
 }

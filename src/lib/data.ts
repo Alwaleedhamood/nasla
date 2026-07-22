@@ -31,7 +31,9 @@ export async function getProducts(opts?: {
       freeDelivery: p.freeDelivery || freeCatIds.has(p.categoryId),
       freeDeliveryHome: p.freeDeliveryHome || freeHomeCatIds.has(p.categoryId),
     }))
-    .sort((a, b) => b.createdAt - a.createdAt);
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, "ar", { numeric: true, sensitivity: "base" })
+    );
 
   if (opts?.category) {
     const cat = db.categories.find(

@@ -34,6 +34,10 @@ export async function GET(req: Request) {
     );
   }
 
+  products = [...products].sort((a, b) =>
+    a.name.localeCompare(b.name, "ar", { numeric: true, sensitivity: "base" })
+  );
+
   return NextResponse.json(products);
 }
 

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCart } from "@/context/CartContext";
 import Price from "@/components/Price";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, CURRENCY } from "@/lib/format";
 import {
   DeliveryMethod,
   DELIVERY_HOME_FEE,
@@ -23,10 +23,102 @@ import {
   TrashIcon,
 } from "@/components/icons";
 
+// رقم واتساب المتجر (صيغة دولية بدون + أو مسافات) — من متغير البيئة
+const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
+// أساس الموقع لتحويل مسارات الصور النسبية إلى روابط كاملة داخل الرسالة
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "";
+// مفتاح تخزين السلة (مطابق لـ CartContext) — لضمان تفريغ السلة قبل مغادرة الصفحة
+const CART_STORAGE_KEY = "naslah_cart";
+
+// شكل المنتج المستخدم في بناء الرسالة (متوافق مع عناصر السلة وعناصر الطلب من الخادم)
+type MessageItem = {
+  name: string;
+  price: number;
+  quantity: number;
+  image?: string;
+  selectedOptions?: Record<string, string>;
+};
+
+function money(value: number): string {
+  return `${formatPrice(value)} ${CURRENCY}`;
+}
+
+// يحوّل رابط الصورة إلى رابط عام كامل (https://...) — يترك روابط Supabase/الخارجية كما هي،
+// ويحوّل المسارات النسبية باستخدام رابط الموقع الأساسي، وإلا window.location.origin
+function getAbsoluteImageUrl(img?: string): string {
+  const u = (img || "").trim();
+  if (!u) return "";
+  if (/^https?:\/\//i.test(u)) return u;
+  const base =
+    SITE_URL || (typeof window !== "undefined" ? window.location.origin : "");
+  if (!base) return "";
+  return `${base.replace(/\/$/, "")}${u.startsWith("/") ? "" : "/"}${u}`;
+}
+
+// يبني نص رسالة واتساب ديناميكيًا من بيانات السلة (بدون حقول فارغة)
+function buildWhatsAppMessage(opts: {
+  orderNo: string;
+  name: string;
+  phone: string;
+  address: string;
+  items: MessageItem[];
+  deliveryFee: number;
+  grandTotal: number;
+  notes: string;
+}): string {
+  const { orderNo, name, phone, address, items, deliveryFee, grandTotal, notes } =
+    opts;
+
+  const lines: string[] = [];
+  lines.push("السلام عليكم، أرغب في تأكيد طلبي ✅");
+  lines.push("");
+  lines.push(`رقم الطلب: #${orderNo}`);
+  lines.push("");
+  lines.push("بيانات العميل:");
+  if (name.trim()) lines.push(`الاسم: ${name.trim()}`);
+  lines.push(`رقم الهاتف: ${phone.trim()}`);
+  lines.push(`موقع التوصيل: ${address.trim()}`);
+  lines.push("");
+  lines.push("تفاصيل الطلب:");
+  lines.push("");
+
+  items.forEach((it, i) => {
+    lines.push(`${i + 1}. ${it.name}`);
+    // كل خيار في سطر مستقل (اللون / المقاس / الإضافات...) — بدون سطور فارغة
+    Object.entries(it.selectedOptions || {}).forEach(([k, v]) => {
+      if (String(v).trim()) lines.push(`${k}: ${v}`);
+    });
+    lines.push(`الكمية: ${it.quantity}`);
+    lines.push(`السعر: ${money(it.price * it.quantity)}`);
+    const img = getAbsoluteImageUrl(it.image);
+    if (img) {
+      lines.push("صورة المنتج:");
+      lines.push(img);
+    }
+    lines.push("");
+  });
+
+  lines.push(
+    deliveryFee > 0 ? `تكلفة التوصيل: ${money(deliveryFee)}` : "تكلفة التوصيل: مجانًا"
+  );
+  lines.push(`إجمالي الطلب: ${money(grandTotal)}`);
+
+  if (notes.trim()) {
+    lines.push("");
+    lines.push("ملاحظات العميل:");
+    lines.push(notes.trim());
+  }
+
+  lines.push("");
+  lines.push("شكراً لكم.");
+  return lines.join("\n");
+}
+
 export default function CartPage() {
   const { items, total, count, updateQuantity, removeItem, clear, keyOf } =
     useCart();
   const router = useRouter();
+  const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
@@ -45,12 +137,16 @@ export default function CartPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    // 1) التحقق من اكتمال البيانات المطلوبة قبل أي شيء
     if (!phone.trim() || !address.trim()) {
       setError("الرجاء إدخال رقم الهاتف والعنوان");
       return;
     }
+
     setSubmitting(true);
     try {
+      // 2) حفظ الطلب في قاعدة البيانات بالطريقة الحالية
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -67,9 +163,51 @@ export default function CartPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "حدث خطأ");
-      clear();
-      router.push(`/order-success?id=${data.orderId}`);
+      // 3) لا نفتح واتساب إذا فشل الحفظ — نُظهر الخطأ ونُبقي السلة كما هي
+      if (!res.ok) throw new Error(data.error || "حدث خطأ أثناء حفظ الطلب");
+
+      // 4) بعد نجاح الحفظ فقط: نجهّز رسالة واتساب من بيانات الطلب المُعادة من الخادم
+      //    (أسعار وإجماليات موثوقة)، مع الاسم والملاحظات من النموذج.
+      const order = data.order || null;
+      const orderItems: MessageItem[] = Array.isArray(order?.items)
+        ? order.items
+        : items;
+      const orderNo = String(order?.id || data.orderId || "")
+        .replace(/^ord_/, "")
+        .toUpperCase();
+      const msgDeliveryFee =
+        typeof order?.deliveryFee === "number" ? order.deliveryFee : deliveryFee;
+      const msgTotal =
+        typeof order?.total === "number" ? order.total : grandTotal;
+      const message = buildWhatsAppMessage({
+        orderNo,
+        name,
+        phone,
+        address,
+        items: orderItems,
+        deliveryFee: msgDeliveryFee,
+        grandTotal: msgTotal,
+        notes,
+      });
+
+      if (WHATSAPP_NUMBER) {
+        const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+          message
+        )}`;
+        // نُفرّغ السلة بعد التأكد من نجاح الحفظ وقبل مغادرة الصفحة مباشرة
+        clear();
+        try {
+          localStorage.removeItem(CART_STORAGE_KEY);
+        } catch {
+          /* ignore */
+        }
+        // فتح محادثة واتساب مع الرسالة جاهزة (بدون إرسال تلقائي) — يفتح التطبيق على الجوال
+        window.location.href = whatsappUrl;
+      } else {
+        // لا يوجد رقم متجر مهيّأ — نكمل بالسلوك القديم (صفحة نجاح الطلب)
+        clear();
+        router.push(`/order-success?id=${data.orderId}`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "حدث خطأ");
       setSubmitting(false);
@@ -191,7 +329,7 @@ export default function CartPage() {
             onSubmit={submit}
             className="card sticky top-20 space-y-4 p-5"
           >
-            <h2 className="text-lg font-bold text-navy-950">تثبيت الطلب</h2>
+            <h2 className="text-lg font-bold text-navy-950">تأكيد الطلب</h2>
 
             {/* اختيار طريقة التوصيل */}
             <div>
@@ -210,7 +348,7 @@ export default function CartPage() {
                     التوصيل إلى المكتب
                   </span>
                   {officeFee === 0 ? (
-                    <span className="rounded-full bg-green-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                    <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-bold text-white">
                       مجانًا 🎉
                     </span>
                   ) : (
@@ -232,7 +370,7 @@ export default function CartPage() {
                     التوصيل إلى المنزل
                   </span>
                   {homeFee === 0 ? (
-                    <span className="rounded-full bg-green-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                    <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-bold text-white">
                       مجانًا 🎉
                     </span>
                   ) : (
@@ -243,7 +381,7 @@ export default function CartPage() {
                 </button>
               </div>
               {(allFreeOffice || allFreeHome) && (
-                <p className="mt-2 rounded-lg bg-green-600/10 px-3 py-2 text-xs font-medium text-green-700">
+                <p className="mt-2 rounded-lg bg-blue-600/10 px-3 py-2 text-xs font-medium text-blue-700">
                   🎉 عرض: التوصيل مجاني
                   {allFreeOffice && allFreeHome
                     ? " إلى المكتب والمنزل"
@@ -265,7 +403,7 @@ export default function CartPage() {
               <div className="flex items-center justify-between text-navy-700">
                 <span>التوصيل</span>
                 {deliveryFee === 0 ? (
-                  <span className="font-bold text-green-700">مجانًا</span>
+                  <span className="font-bold text-blue-700">مجانًا</span>
                 ) : (
                   <span>
                     {formatPrice(deliveryFee)} <RiyalIcon />
@@ -278,6 +416,17 @@ export default function CartPage() {
                   {formatPrice(grandTotal)} <RiyalIcon />
                 </span>
               </div>
+            </div>
+
+            <div>
+              <label className="label">الاسم (اختياري)</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="اسمك الكريم"
+                className="input"
+              />
             </div>
 
             <div>
@@ -331,18 +480,19 @@ export default function CartPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-gold w-full !py-3.5 text-base"
+              className="btn-gold w-full !py-3.5 text-base disabled:opacity-70"
             >
               {submitting ? (
-                "جارٍ الإرسال..."
+                "جاري تأكيد الطلب..."
               ) : (
                 <>
-                  <CheckIcon className="h-5 w-5" /> تثبيت الطلب
+                  <CheckIcon className="h-5 w-5" /> تأكيد الطلب
                 </>
               )}
             </button>
             <p className="text-center text-xs text-navy-400">
-              لا حاجة لتسجيل الدخول — اطلب مباشرة وسنتواصل معك.
+              عند التأكيد ستُفتح محادثة واتساب مع المتجر والرسالة جاهزة — اضغط إرسال
+              لإتمام طلبك.
             </p>
           </form>
         </div>

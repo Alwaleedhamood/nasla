@@ -34,7 +34,7 @@ function PriceTag({
   return (
     <span className="flex items-baseline gap-2">
       <span
-        className={`font-extrabold ${hasOld ? "text-green-600" : "text-navy-950"} ${
+        className={`font-extrabold ${hasOld ? "text-blue-600" : "text-navy-950"} ${
           size === "lg" ? "text-2xl" : "text-base"
         }`}
       >
@@ -141,7 +141,7 @@ export default function ProductDetails({
               </div>
             )}
             {pct > 0 && (
-              <span className="absolute right-3 top-3 rounded-lg bg-lime-400 px-2.5 py-1 text-sm font-extrabold text-green-900 shadow">
+              <span className="absolute right-3 top-3 rounded-lg bg-blue-500 px-2.5 py-1 text-sm font-extrabold text-white shadow">
                 وفّر {pct}%
               </span>
             )}
@@ -408,7 +408,7 @@ export default function ProductDetails({
             href="/cart"
             className="mx-auto flex max-w-md items-center justify-between gap-3 rounded-full border border-gold/30 bg-white/95 px-3 py-2 shadow-luxe backdrop-blur"
           >
-            <span className="flex items-center gap-2 pr-1 text-sm font-bold text-green-700">
+            <span className="flex items-center gap-2 pr-1 text-sm font-bold text-blue-700">
               <CheckIcon className="h-4 w-4" /> في السلة
             </span>
             <span className="btn-gold !rounded-full !px-6 !py-2.5 text-sm">
@@ -536,7 +536,7 @@ function RelatedItem({ product }: { product: Product }) {
           />
         )}
         {pct > 0 && (
-          <span className="absolute right-1.5 top-1.5 rounded-md bg-lime-400 px-1.5 py-0.5 text-[10px] font-extrabold text-green-900">
+          <span className="absolute right-1.5 top-1.5 rounded-md bg-blue-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
             وفّر {pct}%
           </span>
         )}
@@ -544,7 +544,7 @@ function RelatedItem({ product }: { product: Product }) {
           onClick={onAdd}
           aria-label="أضف للسلة"
           className={`absolute bottom-1.5 left-1.5 grid h-8 w-8 place-items-center rounded-full text-white shadow transition ${
-            added ? "bg-green-600" : "bg-orange-500 hover:bg-orange-600"
+            added ? "bg-blue-600" : "bg-orange-500 hover:bg-orange-600"
           }`}
         >
           {added ? (

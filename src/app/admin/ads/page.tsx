@@ -145,7 +145,7 @@ export default function AdminAdsPage() {
                 )}
                 <span
                   className={`badge absolute left-2 top-2 ${
-                    a.active ? "bg-green-500/80 text-white" : "bg-navy-950/80 text-navy-200"
+                    a.active ? "bg-blue-500/80 text-white" : "bg-navy-950/80 text-navy-200"
                   }`}
                 >
                   {a.active ? "نشط" : "متوقف"}

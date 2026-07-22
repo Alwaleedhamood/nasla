@@ -21,7 +21,7 @@ body {
   background-color: #ffffff;
   background-image: radial-gradient(
       circle at 12% 8%,
-      rgba(16, 185, 129, 0.06),
+      rgba(37, 99, 235, 0.06),
       transparent 32%
     ),
     radial-gradient(circle at 88% 0%, rgba(11, 27, 51, 0.05), transparent 36%);

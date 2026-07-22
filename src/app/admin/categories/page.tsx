@@ -131,12 +131,12 @@ export default function AdminCategoriesPage() {
                 <div className="flex items-center gap-2">
                   <h3 className="font-semibold text-navy-950">{c.name}</h3>
                   {c.freeDelivery && (
-                    <span className="badge bg-green-600 px-2 py-0.5 text-[10px] text-white">
+                    <span className="badge bg-blue-600 px-2 py-0.5 text-[10px] text-white">
                       مكتب مجاني
                     </span>
                   )}
                   {c.freeDeliveryHome && (
-                    <span className="badge bg-green-700 px-2 py-0.5 text-[10px] text-white">
+                    <span className="badge bg-blue-700 px-2 py-0.5 text-[10px] text-white">
                       منزل مجاني
                     </span>
                   )}
@@ -218,14 +218,14 @@ export default function AdminCategoriesPage() {
               />
               توصيل مجاني إلى المكتب لكل منتجات هذا القسم 🎉
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-green-600/30 bg-green-600/5 p-3 text-sm font-medium text-navy-800">
+            <label className="flex items-center gap-2 rounded-xl border border-blue-600/30 bg-blue-600/5 p-3 text-sm font-medium text-navy-800">
               <input
                 type="checkbox"
                 checked={form.freeDeliveryHome}
                 onChange={(e) =>
                   setForm({ ...form, freeDeliveryHome: e.target.checked })
                 }
-                className="h-4 w-4 accent-green-600"
+                className="h-4 w-4 accent-blue-600"
               />
               توصيل مجاني إلى المنزل لكل منتجات هذا القسم 🎉
             </label>

@@ -1,7 +1,10 @@
 /node_modules
 /.next
+/.next.bak-working
+/recovery
 /out
 /build
+tsconfig.tsbuildinfo
 .DS_Store
 *.pem
 npm-debug.log*

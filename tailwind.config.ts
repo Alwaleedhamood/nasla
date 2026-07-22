@@ -22,11 +22,11 @@ const config: Config = {
           900: "#0B1B33",
           950: "#06101f",
         },
-        // اللون المميّز للهوية: أخضر زمردي فاخر (يُستخدم عبر أسماء gold-*)
+        // اللون المميّز للهوية: أزرق فاخر (يُستخدم عبر أسماء gold-*)
         gold: {
-          DEFAULT: "#059669",
-          light: "#34D399",
-          dark: "#047857",
+          DEFAULT: "#2563EB",
+          light: "#60A5FA",
+          dark: "#1D4ED8",
         },
         ink: "#0a0f1a",
       },
@@ -36,12 +36,12 @@ const config: Config = {
       },
       boxShadow: {
         luxe: "0 10px 40px -12px rgba(11, 27, 51, 0.18)",
-        gold: "0 10px 26px -10px rgba(5, 150, 105, 0.45)",
+        gold: "0 10px 26px -10px rgba(37, 99, 235, 0.45)",
         card: "0 1px 2px rgba(11,27,51,0.04), 0 8px 24px -16px rgba(11,27,51,0.18)",
       },
       backgroundImage: {
         "hero-radial":
-          "radial-gradient(ellipse at top, rgba(16,185,129,0.14), transparent 60%)",
+          "radial-gradient(ellipse at top, rgba(37,99,235,0.14), transparent 60%)",
       },
     },
   },

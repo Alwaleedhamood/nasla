@@ -12,7 +12,7 @@ const STATUSES: OrderStatus[] = ["new", "processing", "completed", "cancelled"];
 const STATUS_STYLES: Record<OrderStatus, string> = {
   new: "bg-blue-500/15 text-blue-700",
   processing: "bg-amber-500/20 text-amber-700",
-  completed: "bg-green-500/15 text-green-700",
+  completed: "bg-blue-500/15 text-blue-700",
   cancelled: "bg-red-500/15 text-red-600",
 };
 
