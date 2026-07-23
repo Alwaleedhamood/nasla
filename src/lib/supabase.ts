@@ -15,6 +15,12 @@ export function getSupabaseAdmin(): SupabaseClient {
   if (!client) {
     client = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        // منع Next.js من تخزين قراءات Supabase مؤقتًا — لضمان بيانات محدثة دائمًا
+        // (يحل مشكلة عدم ظهور التعديلات مثل محتويات البوكس أو الإضافات بين الأجهزة)
+        fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+          fetch(input, { ...init, cache: "no-store" }),
+      },
     });
   }
   return client;

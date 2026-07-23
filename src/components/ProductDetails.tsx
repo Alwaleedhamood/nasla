@@ -122,7 +122,17 @@ export default function ProductDetails({
   }, [isChoiceBox, boxContents]);
 
   const [selectedByCat, setSelectedByCat] = useState<Record<string, string>>(
-    {}
+    () => {
+      // اختيار افتراضي جاهز: أول منتج من كل قسم — يستطيع العميل تغييره أو تركه كما هو
+      const init: Record<string, string> = {};
+      if (product.boxContentType === "choice") {
+        for (const it of boxContents) {
+          const cid = it.categoryId || "_";
+          if (!(cid in init)) init[cid] = it.productId;
+        }
+      }
+      return init;
+    }
   );
   const selectOne = (categoryId: string, productId: string) =>
     setSelectedByCat((s) => ({
