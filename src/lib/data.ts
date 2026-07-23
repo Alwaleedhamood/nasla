@@ -1,5 +1,6 @@
 import { readDb } from "./db";
 import { MusarType, Product } from "./types";
+import { computeFixedBoxPrice, resolveBoxItems } from "./box";
 
 export async function getCategories() {
   const db = await readDb();
@@ -25,12 +26,18 @@ export async function getProducts(opts?: {
   const freeHomeCatIds = new Set(
     db.categories.filter((c) => c.freeDeliveryHome).map((c) => c.id)
   );
+  const byId = new Map<string, Product>(db.products.map((p) => [p.id, p]));
   let products = [...db.products]
-    .map((p) => ({
-      ...p,
-      freeDelivery: p.freeDelivery || freeCatIds.has(p.categoryId),
-      freeDeliveryHome: p.freeDeliveryHome || freeHomeCatIds.has(p.categoryId),
-    }))
+    .map((p) => {
+      const boxPrice = computeFixedBoxPrice(p, byId);
+      return {
+        ...p,
+        freeDelivery: p.freeDelivery || freeCatIds.has(p.categoryId),
+        freeDeliveryHome: p.freeDeliveryHome || freeHomeCatIds.has(p.categoryId),
+        // البوكس ذو المحتوى الثابت والسعر المحسوب: يُعرض بمجموع أسعار محتوياته
+        ...(boxPrice !== undefined ? { price: boxPrice } : {}),
+      };
+    })
     .sort((a, b) =>
       a.name.localeCompare(b.name, "ar", { numeric: true, sensitivity: "base" })
     );
@@ -67,11 +74,25 @@ export async function getProductById(id: string) {
   const product = db.products.find((p) => p.id === id) || null;
   if (!product) return null;
   const cat = db.categories.find((c) => c.id === product.categoryId);
+  const byId = new Map<string, Product>(db.products.map((p) => [p.id, p]));
+  const boxPrice = computeFixedBoxPrice(product, byId);
   return {
     ...product,
     freeDelivery: product.freeDelivery || !!cat?.freeDelivery,
     freeDeliveryHome: product.freeDeliveryHome || !!cat?.freeDeliveryHome,
+    ...(boxPrice !== undefined ? { price: boxPrice } : {}),
   };
+}
+
+// يجلب محتويات البوكس (اسم/صورة/سعر/القسم) لعرضها في صفحة المنتج
+export async function getBoxContents(product: Product) {
+  const db = await readDb();
+  const byId = new Map<string, Product>(db.products.map((p) => [p.id, p]));
+  const catName = new Map(db.categories.map((c) => [c.id, c.name]));
+  return resolveBoxItems(product.boxItems, byId).map((b) => ({
+    ...b,
+    categoryName: b.categoryId ? catName.get(b.categoryId) || "" : "",
+  }));
 }
 
 export async function getMusarTypes(): Promise<MusarType[]> {

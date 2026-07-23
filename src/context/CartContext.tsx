@@ -9,6 +9,15 @@ import {
   ReactNode,
 } from "react";
 
+// عنصر داخل محتويات البوكس كما يُحفظ في السلة
+export interface CartBoxItem {
+  productId: string;
+  name: string;
+  quantity: number;
+  image?: string;
+  price?: number;
+}
+
 export interface CartItem {
   productId: string;
   name: string;
@@ -20,6 +29,7 @@ export interface CartItem {
   musar?: boolean; // منتج مصار
   freeDelivery?: boolean; // توصيل مجاني إلى المكتب لهذا المنتج
   freeDeliveryHome?: boolean; // توصيل مجاني إلى المنزل لهذا المنتج
+  boxItems?: CartBoxItem[]; // محتويات البوكس (إن كان المنتج بوكسًا)
 }
 
 interface CartContextValue {
@@ -30,21 +40,33 @@ interface CartContextValue {
   removeItem: (key: string) => void;
   updateQuantity: (key: string, quantity: number) => void;
   clear: () => void;
-  keyOf: (item: Pick<CartItem, "productId" | "selectedOptions">) => string;
+  keyOf: (
+    item: Pick<CartItem, "productId" | "selectedOptions" | "boxItems">
+  ) => string;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 const STORAGE_KEY = "naslah_cart";
 
-function itemKey(item: Pick<CartItem, "productId" | "selectedOptions">): string {
+function itemKey(
+  item: Pick<CartItem, "productId" | "selectedOptions" | "boxItems">
+): string {
   const opts = item.selectedOptions
     ? Object.entries(item.selectedOptions)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([k, v]) => `${k}:${v}`)
         .join("|")
     : "";
-  return `${item.productId}__${opts}`;
+  // نُضمّن محتويات البوكس المختارة في المفتاح حتى تُعامَل الاختيارات المختلفة كأسطر منفصلة
+  const box = item.boxItems?.length
+    ? "#box:" +
+      [...item.boxItems]
+        .map((b) => `${b.productId}x${b.quantity}`)
+        .sort()
+        .join(",")
+    : "";
+  return `${item.productId}__${opts}${box}`;
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {

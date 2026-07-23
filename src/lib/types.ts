@@ -20,6 +20,17 @@ export interface ProductVariant {
   image: string; // صورة الشكل
 }
 
+// محتوى البوكس: مرجع لمنتج داخل البوكس بالـ id (وليس بالاسم) + الكمية
+export interface BoxItem {
+  productId: string;
+  quantity: number;
+}
+
+// نوع محتوى البوكس: ثابت (يحدده المدير) أو يختاره العميل من قائمة مسموحة
+export type BoxContentType = "fixed" | "choice";
+// طريقة حساب سعر البوكس: سعر ثابت للبوكس، أو مجموع أسعار محتوياته
+export type BoxPriceType = "fixed" | "sum";
+
 export interface Product {
   id: string;
   name: string;
@@ -34,11 +45,27 @@ export interface Product {
   musarType?: string; // نوع المصار (يُستخدم كفلتر مثل مقاس الكمة)
   boxPrice?: number; // السعر مع البوكس (يُستخدم للعصي) — price بدون بوكس
   variants?: ProductVariant[]; // أشكال/ألوان بنفس السعر (يُستخدم للمصار)
+  // ——— محتويات البوكس (قسم البوسكات) ———
+  boxItems?: BoxItem[]; // المنتجات داخل البوكس (ثابتة) أو المسموح الاختيار منها
+  boxContentType?: BoxContentType; // ثابت أو قابل لاختيار العميل
+  requiredSelectionCount?: number; // عدد المنتجات التي يجب على العميل اختيارها (choice)
+  boxPriceType?: BoxPriceType; // ثابت أو محسوب من المنتجات المختارة
   freeDelivery?: boolean; // توصيل مجاني إلى المكتب لهذا المنتج
   freeDeliveryHome?: boolean; // توصيل مجاني إلى المنزل لهذا المنتج
   featured?: boolean;
   inStock?: boolean;
   createdAt: number;
+}
+
+// عنصر ضمن محتويات البوكس كما يُحفظ في السلة/الطلب (لقطة وقت الطلب)
+export interface BoxLineItem {
+  productId: string;
+  name: string;
+  quantity: number;
+  image?: string;
+  price?: number; // سعر المنتج المفرد وقت الطلب (اختياري)
+  categoryId?: string; // قسم المنتج (لتجميع الاختيار حسب الأقسام)
+  categoryName?: string; // اسم القسم (للعرض عند الاختيار)
 }
 
 export interface Ad {
@@ -61,6 +88,7 @@ export interface OrderItem {
   quantity: number;
   image?: string;
   selectedOptions?: Record<string, string>;
+  boxItems?: BoxLineItem[]; // محتويات البوكس وقت الطلب (إن كان المنتج بوكسًا)
 }
 
 export interface Order {

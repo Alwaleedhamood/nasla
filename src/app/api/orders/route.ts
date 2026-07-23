@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { readDb, writeDb, genId } from "@/lib/db";
 import { ensureAdmin } from "@/lib/guard";
-import { Order, OrderItem } from "@/lib/types";
+import { Order, OrderItem, Product } from "@/lib/types";
 import {
   BOX_OPTION_NAME,
   BOX_WITH,
@@ -9,6 +9,7 @@ import {
   DELIVERY_OFFICE_FEE,
   DeliveryMethod,
 } from "@/lib/constants";
+import { isBoxProduct, resolveBoxItems, sanitizeBoxItems } from "@/lib/box";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
   }
 
   const db = await readDb();
+  const byId = new Map<string, Product>(db.products.map((p) => [p.id, p]));
 
   // Recompute totals server-side using stored product prices.
   const normalizedItems: OrderItem[] = [];
@@ -50,7 +52,31 @@ export async function POST(req: Request) {
     const withBox =
       product.boxPrice &&
       item.selectedOptions?.[BOX_OPTION_NAME] === BOX_WITH;
-    const unitPrice = withBox ? product.boxPrice! : product.price;
+    let unitPrice = withBox ? product.boxPrice! : product.price;
+
+    // البوكس: نحسب محتوياته ونعيد حساب سعره من الخادم (مرجعية بالـ productId)
+    let boxLineItems: OrderItem["boxItems"] | undefined;
+    if (isBoxProduct(product)) {
+      const requested = sanitizeBoxItems(
+        (item as { boxItems?: unknown }).boxItems
+      );
+      // للمحتوى الثابت نعتمد محتويات المنتج المخزّنة؛ للاختيار نعتمد ما أرسله العميل
+      const source =
+        product.boxContentType === "choice" && requested.length
+          ? requested
+          : product.boxItems || [];
+      const resolved = resolveBoxItems(source, byId);
+      if (resolved.length) {
+        boxLineItems = resolved;
+        if (product.boxPriceType === "sum") {
+          unitPrice = resolved.reduce(
+            (sum, it) => sum + (it.price || 0) * it.quantity,
+            0
+          );
+        }
+      }
+    }
+
     const lineItem: OrderItem = {
       productId: product.id,
       name: product.name,
@@ -58,6 +84,7 @@ export async function POST(req: Request) {
       quantity,
       image: product.images[0] || "",
       selectedOptions: item.selectedOptions || {},
+      ...(boxLineItems ? { boxItems: boxLineItems } : {}),
     };
     subtotal += unitPrice * quantity;
     const cat = db.categories.find((c) => c.id === product.categoryId);

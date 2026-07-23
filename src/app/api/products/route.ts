@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { readDb, writeDb, genId } from "@/lib/db";
 import { ensureAdmin } from "@/lib/guard";
 import { Product } from "@/lib/types";
+import {
+  normalizeBoxContentType,
+  normalizeBoxPriceType,
+  sanitizeBoxItems,
+} from "@/lib/box";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +66,15 @@ export async function POST(req: Request) {
     musarType: body.musarType ? String(body.musarType) : undefined,
     boxPrice: body.boxPrice ? Number(body.boxPrice) : undefined,
     variants: Array.isArray(body.variants) ? body.variants : undefined,
+    boxItems: (() => {
+      const b = sanitizeBoxItems(body.boxItems);
+      return b.length ? b : undefined;
+    })(),
+    boxContentType: normalizeBoxContentType(body.boxContentType),
+    requiredSelectionCount: body.requiredSelectionCount
+      ? Math.max(1, Math.floor(Number(body.requiredSelectionCount) || 1))
+      : undefined,
+    boxPriceType: normalizeBoxPriceType(body.boxPriceType),
     freeDelivery: !!body.freeDelivery,
     freeDeliveryHome: !!body.freeDeliveryHome,
     featured: !!body.featured,

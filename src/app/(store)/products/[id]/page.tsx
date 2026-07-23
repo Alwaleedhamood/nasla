@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCategoryMap, getProductById, getProducts } from "@/lib/data";
+import {
+  getBoxContents,
+  getCategoryMap,
+  getProductById,
+  getProducts,
+} from "@/lib/data";
 import ProductDetails from "@/components/ProductDetails";
 import { ChevronLeft } from "@/components/icons";
 
@@ -16,6 +21,9 @@ export default async function ProductPage({
 
   const catMap = await getCategoryMap();
   const category = catMap.get(product.categoryId);
+
+  // محتويات البوكس (إن كان المنتج بوكسًا)
+  const boxContents = await getBoxContents(product);
 
   // «يُشترى معه عادة»: منتجات من أقسام أخرى، متنوّعة (بالتناوب بين الأقسام)
   const others = (await getProducts()).filter(
@@ -54,6 +62,7 @@ export default async function ProductPage({
         product={product}
         categoryName={category?.name}
         related={related}
+        boxContents={boxContents}
       />
     </div>
   );

@@ -37,6 +37,7 @@ type MessageItem = {
   quantity: number;
   image?: string;
   selectedOptions?: Record<string, string>;
+  boxItems?: { name: string; quantity: number; image?: string }[];
 };
 
 function money(value: number): string {
@@ -90,6 +91,13 @@ function buildWhatsAppMessage(opts: {
     });
     lines.push(`الكمية: ${it.quantity}`);
     lines.push(`السعر: ${money(it.price * it.quantity)}`);
+    // محتويات البوكس (إن وجدت)
+    if (it.boxItems?.length) {
+      lines.push("محتويات البوكس:");
+      it.boxItems.forEach((b) => {
+        lines.push(`- ${b.name}${b.quantity > 1 ? ` ×${b.quantity}` : ""}`);
+      });
+    }
     const img = getAbsoluteImageUrl(it.image);
     if (img) {
       lines.push("صورة المنتج:");
@@ -159,6 +167,7 @@ export default function CartPage() {
             productId: i.productId,
             quantity: i.quantity,
             selectedOptions: i.selectedOptions,
+            ...(i.boxItems?.length ? { boxItems: i.boxItems } : {}),
           })),
         }),
       });
@@ -282,6 +291,21 @@ export default function CartPage() {
                         ))}
                       </div>
                     )}
+                  {item.boxItems && item.boxItems.length > 0 && (
+                    <div className="mt-1.5 rounded-lg bg-blue-50/60 px-2.5 py-1.5">
+                      <span className="text-[11px] font-bold text-blue-700">
+                        محتويات البوكس:
+                      </span>
+                      <ul className="mt-0.5 space-y-0.5 text-xs text-navy-600">
+                        {item.boxItems.map((b, bi) => (
+                          <li key={`${b.productId}-${bi}`}>
+                            • {b.name}
+                            {b.quantity > 1 ? ` ×${b.quantity}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <div className="mt-auto flex items-center justify-between pt-3">
                     {item.unique ? (
                       <span className="rounded-lg border border-navy-950/15 px-3 py-1.5 text-xs font-medium text-navy-500">

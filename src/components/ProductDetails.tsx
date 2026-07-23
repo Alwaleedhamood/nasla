@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Product } from "@/lib/types";
+import { useMemo, useState } from "react";
+import { BoxLineItem, Product } from "@/lib/types";
 import { useCart } from "@/context/CartContext";
 import {
   BOX_OPTION_NAME,
@@ -53,10 +53,12 @@ export default function ProductDetails({
   product,
   categoryName,
   related = [],
+  boxContents = [],
 }: {
   product: Product;
   categoryName?: string;
   related?: Product[];
+  boxContents?: BoxLineItem[];
 }) {
   const { addItem, items } = useCart();
   const inCart = items.some((i) => i.productId === product.id);
@@ -84,14 +86,87 @@ export default function ProductDetails({
   const withBox = hasBox && selected[BOX_OPTION_NAME] === BOX_WITH;
   const effectivePrice = withBox ? product.boxPrice! : product.price;
   const effectiveOldPrice = withBox ? undefined : product.oldPrice;
-  const pct = discountPct(effectivePrice, effectiveOldPrice);
+
+  // ——— البوكس (قسم البوسكات) ———
+  const isBox =
+    boxContents.length > 0 ||
+    product.boxContentType === "fixed" ||
+    product.boxContentType === "choice";
+  const isChoiceBox = isBox && product.boxContentType === "choice";
+
+  // تجميع محتويات البوكس القابل للاختيار حسب القسم (يختار العميل قطعة من كل قسم)
+  const boxGroups = useMemo(() => {
+    if (!isChoiceBox) {
+      return [] as {
+        categoryId: string;
+        categoryName: string;
+        items: BoxLineItem[];
+      }[];
+    }
+    const map = new Map<
+      string,
+      { categoryId: string; categoryName: string; items: BoxLineItem[] }
+    >();
+    for (const it of boxContents) {
+      const cid = it.categoryId || "_";
+      if (!map.has(cid)) {
+        map.set(cid, {
+          categoryId: cid,
+          categoryName: it.categoryName || "منتجات",
+          items: [],
+        });
+      }
+      map.get(cid)!.items.push(it);
+    }
+    return Array.from(map.values());
+  }, [isChoiceBox, boxContents]);
+
+  const [selectedByCat, setSelectedByCat] = useState<Record<string, string>>(
+    {}
+  );
+  const selectOne = (categoryId: string, productId: string) =>
+    setSelectedByCat((s) => ({
+      ...s,
+      [categoryId]: s[categoryId] === productId ? "" : productId,
+    }));
+
+  const chosenBoxItems = useMemo(
+    () =>
+      boxContents.filter(
+        (it) => selectedByCat[it.categoryId || "_"] === it.productId
+      ),
+    [boxContents, selectedByCat]
+  );
+  const selectedGroupCount = boxGroups.filter(
+    (g) => selectedByCat[g.categoryId]
+  ).length;
+  const boxComplete =
+    !isChoiceBox || (boxGroups.length > 0 && selectedGroupCount === boxGroups.length);
+
+  // سعر البوكس القابل للاختيار المحسوب من المنتجات المختارة
+  const boxEffectivePrice = useMemo(() => {
+    if (isChoiceBox && product.boxPriceType === "sum") {
+      return chosenBoxItems.reduce(
+        (sum, it) => sum + (it.price || 0) * it.quantity,
+        0
+      );
+    }
+    return undefined;
+  }, [isChoiceBox, product.boxPriceType, chosenBoxItems]);
+
+  const displayPrice =
+    boxEffectivePrice !== undefined && boxEffectivePrice > 0
+      ? boxEffectivePrice
+      : effectivePrice;
+  const pct = discountPct(displayPrice, effectiveOldPrice);
 
   const add = () => {
+    const chosen = isChoiceBox ? chosenBoxItems : boxContents;
     addItem(
       {
         productId: product.id,
         name: product.name,
-        price: effectivePrice,
+        price: isBox ? displayPrice : effectivePrice,
         image: hasVariants ? variants[activeImg]?.image : product.images[0],
         selectedOptions: {
           ...selected,
@@ -104,6 +179,17 @@ export default function ProductDetails({
         musar: !!product.musarType,
         freeDelivery: !!product.freeDelivery,
         freeDeliveryHome: !!product.freeDeliveryHome,
+        ...(isBox && chosen.length
+          ? {
+              boxItems: chosen.map((b) => ({
+                productId: b.productId,
+                name: b.name,
+                quantity: b.quantity,
+                image: b.image,
+                price: b.price,
+              })),
+            }
+          : {}),
       },
       isUnique ? 1 : qty
     );
@@ -115,6 +201,7 @@ export default function ProductDetails({
   };
 
   const outOfStock = product.inStock === false;
+  const canAdd = !outOfStock && boxComplete;
 
   return (
     <div className="pb-24 sm:pb-6 lg:pb-0">
@@ -192,7 +279,7 @@ export default function ProductDetails({
 
           <div className="mt-4">
             <PriceTag
-              value={effectivePrice}
+              value={displayPrice}
               oldValue={effectiveOldPrice}
               size="lg"
             />
@@ -221,6 +308,117 @@ export default function ProductDetails({
                 >
                   {descOpen ? "أقل" : "المزيد"}
                 </button>
+              )}
+            </div>
+          )}
+
+          {/* محتويات البوكس (قسم البوسكات) */}
+          {isBox && boxContents.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-blue-600/20 bg-blue-50/40 p-4">
+              {isChoiceBox ? (
+                <>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="label !mb-0">اختر محتويات البوكس</span>
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-bold ${
+                        boxComplete
+                          ? "bg-blue-600 text-white"
+                          : "border border-blue-600/30 bg-white text-blue-700"
+                      }`}
+                    >
+                      اخترت {selectedGroupCount} من {boxGroups.length}
+                    </span>
+                  </div>
+                  <div className="space-y-4">
+                    {boxGroups.map((g) => (
+                      <div key={g.categoryId}>
+                        <div className="mb-2 flex items-center gap-2 text-sm font-bold text-navy-800">
+                          <span>{g.categoryName}</span>
+                          {selectedByCat[g.categoryId] ? (
+                            <span className="flex items-center gap-1 text-blue-700">
+                              <CheckIcon className="h-4 w-4" /> تم الاختيار
+                            </span>
+                          ) : (
+                            <span className="font-normal text-navy-400">
+                              اختر قطعة واحدة
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {g.items.map((it) => {
+                            const active =
+                              selectedByCat[g.categoryId] === it.productId;
+                            return (
+                              <button
+                                key={it.productId}
+                                type="button"
+                                onClick={() => selectOne(g.categoryId, it.productId)}
+                                className={`flex w-24 flex-col items-center gap-1 rounded-xl border p-2 text-center transition ${
+                                  active
+                                    ? "border-blue-600 bg-white ring-2 ring-blue-600/30"
+                                    : "border-navy-950/15 bg-white hover:border-blue-500"
+                                }`}
+                                title={it.name}
+                              >
+                                <span className="relative block h-16 w-16 overflow-hidden rounded-lg bg-navy-50">
+                                  {it.image ? (
+                                    <Image
+                                      src={it.image}
+                                      alt={it.name}
+                                      fill
+                                      sizes="64px"
+                                      className="object-cover"
+                                    />
+                                  ) : null}
+                                  {active && (
+                                    <span className="absolute inset-0 grid place-items-center bg-blue-600/30">
+                                      <CheckIcon className="h-5 w-5 text-white" />
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="line-clamp-2 text-[11px] font-medium text-navy-800">
+                                  {it.name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="label">محتويات البوكس</span>
+                  <div className="flex flex-wrap gap-2">
+                    {boxContents.map((it) => (
+                      <div
+                        key={it.productId}
+                        className="flex w-24 flex-col items-center gap-1 rounded-xl border border-navy-950/10 bg-white p-2 text-center"
+                      >
+                        <span className="relative block h-16 w-16 overflow-hidden rounded-lg bg-navy-50">
+                          {it.image ? (
+                            <Image
+                              src={it.image}
+                              alt={it.name}
+                              fill
+                              sizes="64px"
+                              className="object-cover"
+                            />
+                          ) : null}
+                        </span>
+                        <span className="line-clamp-2 text-[11px] font-medium text-navy-800">
+                          {it.name}
+                        </span>
+                        {it.quantity > 1 && (
+                          <span className="text-[10px] text-navy-500">
+                            ×{it.quantity}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -358,7 +556,7 @@ export default function ProductDetails({
                 {!isUnique && (
                   <button
                     onClick={add}
-                    disabled={outOfStock}
+                    disabled={!canAdd}
                     className="btn-outline px-6 !py-2.5 text-sm"
                   >
                     <PlusIcon className="h-4 w-4" /> إضافة أخرى
@@ -369,14 +567,14 @@ export default function ProductDetails({
               <>
                 <button
                   onClick={add}
-                  disabled={outOfStock}
+                  disabled={!canAdd}
                   className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-50"
                 >
                   <BagIcon className="h-4 w-4" /> أضف للسلة
                 </button>
                 <button
                   onClick={buyNow}
-                  disabled={outOfStock}
+                  disabled={!canAdd}
                   className="btn-outline px-6 !py-2.5 text-sm"
                 >
                   اطلب الآن
@@ -418,11 +616,11 @@ export default function ProductDetails({
         ) : (
           <div className="mx-auto flex max-w-md items-center justify-between gap-3 rounded-full border border-navy-950/10 bg-white/95 px-3 py-2 shadow-luxe backdrop-blur">
             <div className="flex-shrink-0 pr-1">
-              <PriceTag value={effectivePrice} oldValue={effectiveOldPrice} />
+              <PriceTag value={displayPrice} oldValue={effectiveOldPrice} />
             </div>
             <button
               onClick={add}
-              disabled={outOfStock}
+              disabled={!canAdd}
               className="flex items-center justify-center gap-2 rounded-full bg-blue-600 px-6 py-2.5 text-sm font-bold text-white transition active:bg-blue-700 disabled:opacity-50"
             >
               <BagIcon className="h-4 w-4" /> أضف للسلة

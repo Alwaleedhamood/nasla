@@ -154,6 +154,16 @@ export default function AdminOrdersPage() {
                             )
                           </span>
                         )}
+                      {it.boxItems && it.boxItems.length > 0 && (
+                        <ul className="mt-1 space-y-0.5 text-xs text-navy-500">
+                          {it.boxItems.map((b, bi) => (
+                            <li key={`${b.productId}-${bi}`}>
+                              • {b.name}
+                              {b.quantity > 1 ? ` ×${b.quantity}` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                     <div className="whitespace-nowrap text-navy-500">
                       {it.quantity} × {formatPrice(it.price)} <RiyalIcon />

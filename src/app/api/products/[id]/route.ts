@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
 import { ensureAdmin } from "@/lib/guard";
+import {
+  normalizeBoxContentType,
+  normalizeBoxPriceType,
+  sanitizeBoxItems,
+} from "@/lib/box";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +73,27 @@ export async function PUT(
           ? body.variants
           : undefined
         : current.variants,
+    boxItems:
+      body.boxItems !== undefined
+        ? (() => {
+            const b = sanitizeBoxItems(body.boxItems);
+            return b.length ? b : undefined;
+          })()
+        : current.boxItems,
+    boxContentType:
+      body.boxContentType !== undefined
+        ? normalizeBoxContentType(body.boxContentType)
+        : current.boxContentType,
+    requiredSelectionCount:
+      body.requiredSelectionCount !== undefined
+        ? body.requiredSelectionCount
+          ? Math.max(1, Math.floor(Number(body.requiredSelectionCount) || 1))
+          : undefined
+        : current.requiredSelectionCount,
+    boxPriceType:
+      body.boxPriceType !== undefined
+        ? normalizeBoxPriceType(body.boxPriceType)
+        : current.boxPriceType,
     freeDelivery:
       body.freeDelivery !== undefined
         ? !!body.freeDelivery

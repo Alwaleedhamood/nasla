@@ -25,6 +25,9 @@ export const BOX_OPTION_NAME = "التغليف";
 export const BOX_WITH = "مع بوكس";
 export const BOX_WITHOUT = "بدون بوكس";
 
+// البوسكات (البوكسات): بوكس هدايا يضم عدة منتجات
+export const BOSKAT_CATEGORY_SLUG = "boskat";
+
 // المصار: أشكال/ألوان بنفس السعر
 export const MUSAR_CATEGORY_SLUG = "musar";
 export const VARIANT_OPTION_NAME = "الشكل";

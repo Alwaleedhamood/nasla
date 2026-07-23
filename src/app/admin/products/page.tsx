@@ -2,12 +2,21 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { Category, MusarType, Product, ProductOption } from "@/lib/types";
+import {
+  BoxContentType,
+  BoxItem,
+  BoxPriceType,
+  Category,
+  MusarType,
+  Product,
+  ProductOption,
+} from "@/lib/types";
 import {
   KUMA_CATEGORY_SLUG,
   KUMA_SIZES,
   CANES_CATEGORY_SLUG,
   MUSAR_CATEGORY_SLUG,
+  BOSKAT_CATEGORY_SLUG,
   DEFAULT_DESCRIPTIONS,
 } from "@/lib/constants";
 import { apiFetch } from "@/lib/adminClient";
@@ -17,6 +26,8 @@ import ImageUploader from "@/components/admin/ImageUploader";
 import {
   EditIcon,
   PlusIcon,
+  MinusIcon,
+  CheckIcon,
   TrashIcon,
   SearchIcon,
   RiyalIcon,
@@ -45,6 +56,9 @@ interface Form {
   musarType: string;
   boxPrice: string;
   variants: VariantDraft[];
+  boxItems: BoxItem[];
+  boxContentType: BoxContentType;
+  boxPriceType: BoxPriceType;
   freeDelivery: boolean;
   freeDeliveryHome: boolean;
   featured: boolean;
@@ -64,6 +78,9 @@ const emptyForm: Form = {
   musarType: "",
   boxPrice: "",
   variants: [],
+  boxItems: [],
+  boxContentType: "fixed",
+  boxPriceType: "fixed",
   freeDelivery: false,
   freeDeliveryHome: false,
   featured: false,
@@ -93,6 +110,7 @@ export default function AdminProductsPage() {
   const [filterType, setFilterType] = useState("");
   const [filterSize, setFilterSize] = useState("");
   const [searchText, setSearchText] = useState("");
+  const [boxSearch, setBoxSearch] = useState("");
   const [musarTypes, setMusarTypes] = useState<MusarType[]>([]);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypePrice, setNewTypePrice] = useState("");
@@ -274,6 +292,12 @@ export default function AdminProductsPage() {
             MUSAR_CATEGORY_SLUG
           ? [{ label: "", image: "" }]
           : [],
+      boxItems: (p.boxItems || []).map((b) => ({
+        productId: b.productId,
+        quantity: b.quantity,
+      })),
+      boxContentType: p.boxContentType || "fixed",
+      boxPriceType: p.boxPriceType || "fixed",
       freeDelivery: !!p.freeDelivery,
       freeDeliveryHome: !!p.freeDeliveryHome,
       featured: !!p.featured,
@@ -289,6 +313,7 @@ export default function AdminProductsPage() {
     const isKuma = cat?.slug === KUMA_CATEGORY_SLUG;
     const isCanes = cat?.slug === CANES_CATEGORY_SLUG;
     const isMusar = cat?.slug === MUSAR_CATEGORY_SLUG;
+    const isBoskat = cat?.slug === BOSKAT_CATEGORY_SLUG;
     // للمصار السعر يأتي من النوع
     const musarTypeObj = isMusar
       ? musarTypes.find((t) => t.name === form.musarType)
@@ -305,6 +330,16 @@ export default function AdminProductsPage() {
     } else if (!form.price) {
       setError("السعر حقل مطلوب");
       return;
+    }
+    if (isBoskat) {
+      if (form.boxItems.length < 1) {
+        setError("أضف محتويات البوكس (منتجًا واحدًا على الأقل)");
+        return;
+      }
+      if (form.boxContentType === "choice" && form.boxItems.length < 2) {
+        setError("للاختيار: أضف منتجين على الأقل ليختار العميل بينهما");
+        return;
+      }
     }
     setSaving(true);
     setError("");
@@ -347,6 +382,10 @@ export default function AdminProductsPage() {
       musarType: isMusar ? form.musarType || undefined : undefined,
       boxPrice: isCanes && form.boxPrice ? Number(form.boxPrice) : undefined,
       variants: isMusar ? variants : undefined,
+      boxItems: isBoskat ? form.boxItems : undefined,
+      boxContentType: isBoskat ? form.boxContentType : undefined,
+      boxPriceType: isBoskat ? form.boxPriceType : undefined,
+      requiredSelectionCount: undefined,
       freeDelivery: form.freeDelivery,
       freeDeliveryHome: form.freeDeliveryHome,
       featured: form.featured,
@@ -433,6 +472,39 @@ export default function AdminProductsPage() {
       variants: f.variants.filter((_, idx) => idx !== i),
     }));
 
+  // ——— محتويات البوكس ———
+  const addBoxItem = (productId: string) =>
+    setForm((f) =>
+      f.boxItems.some((b) => b.productId === productId)
+        ? f
+        : { ...f, boxItems: [...f.boxItems, { productId, quantity: 1 }] }
+    );
+  const updateBoxQty = (productId: string, delta: number) =>
+    setForm((f) => ({
+      ...f,
+      boxItems: f.boxItems.map((b) =>
+        b.productId === productId
+          ? { ...b, quantity: Math.max(1, b.quantity + delta) }
+          : b
+      ),
+    }));
+  const removeBoxItem = (productId: string) =>
+    setForm((f) => ({
+      ...f,
+      boxItems: f.boxItems.filter((b) => b.productId !== productId),
+    }));
+  const clearBoxItems = () => setForm((f) => ({ ...f, boxItems: [] }));
+  // إضافة كل منتجات قسم دفعة واحدة (مثل: كل الساعات)
+  const addCategoryToBox = (categoryId: string) =>
+    setForm((f) => {
+      const existing = new Set(f.boxItems.map((b) => b.productId));
+      const toAdd = products
+        .filter((p) => p.categoryId === categoryId && p.id !== editing?.id)
+        .filter((p) => !existing.has(p.id))
+        .map((p) => ({ productId: p.id, quantity: 1 }));
+      return { ...f, boxItems: [...f.boxItems, ...toAdd] };
+    });
+
   const filterCatObj = categories.find((c) => c.id === filterCat);
   const isMusarFilter = filterCatObj?.slug === MUSAR_CATEGORY_SLUG;
   const isKumaFilter = filterCatObj?.slug === KUMA_CATEGORY_SLUG;
@@ -455,9 +527,26 @@ export default function AdminProductsPage() {
   const isKumaForm = selectedCat?.slug === KUMA_CATEGORY_SLUG;
   const isCanesForm = selectedCat?.slug === CANES_CATEGORY_SLUG;
   const isMusarForm = selectedCat?.slug === MUSAR_CATEGORY_SLUG;
+  const isBoskatForm = selectedCat?.slug === BOSKAT_CATEGORY_SLUG;
   const selectedMusarType = isMusarForm
     ? musarTypes.find((t) => t.name === form.musarType)
     : undefined;
+
+  // المنتجات المتاحة للإضافة إلى البوكس (نستبعد البوكسات نفسها والمنتج الجاري تعديله)
+  const boskatCatId = categories.find(
+    (c) => c.slug === BOSKAT_CATEGORY_SLUG
+  )?.id;
+  const boxItemProducts = new Map(products.map((p) => [p.id, p]));
+  const boxCandidateProducts = useMemo(() => {
+    const bq = boxSearch.trim().toLowerCase();
+    return products
+      .filter((p) => p.categoryId !== boskatCatId && p.id !== editing?.id)
+      .filter((p) => (bq ? p.name.toLowerCase().includes(bq) : true));
+  }, [products, boskatCatId, editing, boxSearch]);
+  // الأقسام (عدا البوسكات) لأزرار الإضافة السريعة
+  const quickAddCategories = categories.filter(
+    (c) => c.slug !== BOSKAT_CATEGORY_SLUG
+  );
 
   return (
     <div>
@@ -1098,6 +1187,250 @@ export default function AdminProductsPage() {
                     </button>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* محتويات البوكس (قسم البوسكات) */}
+          {isBoskatForm && (
+            <div className="space-y-4 rounded-xl border border-blue-600/30 bg-blue-600/5 p-3">
+              <div className="text-sm font-bold text-navy-800">محتويات البوكس</div>
+
+              {/* نوع المحتوى */}
+              <div>
+                <label className="label">نوع المحتوى</label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        v: "fixed",
+                        t: "محتوى ثابت",
+                        d: "محتويات يحددها المدير تظهر للعميل كما هي",
+                      },
+                      {
+                        v: "choice",
+                        t: "السماح للعميل بالاختيار",
+                        d: "يختار العميل قطعة واحدة من كل قسم مُضاف",
+                      },
+                    ] as { v: BoxContentType; t: string; d: string }[]
+                  ).map((o) => (
+                    <button
+                      key={o.v}
+                      type="button"
+                      onClick={() => setForm({ ...form, boxContentType: o.v })}
+                      className={`rounded-xl border p-2.5 text-right text-sm transition ${
+                        form.boxContentType === o.v
+                          ? "border-blue-600 bg-blue-600/10"
+                          : "border-navy-950/15 bg-white hover:border-blue-500"
+                      }`}
+                    >
+                      <div className="font-bold text-navy-800">{o.t}</div>
+                      <div className="text-[11px] text-navy-500">{o.d}</div>
+                    </button>
+                  ))}
+                </div>
+                {form.boxContentType === "choice" && (
+                  <p className="mt-1 text-xs text-navy-400">
+                    سيختار العميل قطعة واحدة من كل قسم تضيفه أدناه.
+                  </p>
+                )}
+              </div>
+
+              {/* طريقة السعر */}
+              <div>
+                <label className="label">طريقة حساب السعر</label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        v: "fixed",
+                        t: "سعر ثابت للبوكس",
+                        d: `السعر المُدخل أعلاه (${CURRENCY})`,
+                      },
+                      {
+                        v: "sum",
+                        t: "حساب من المنتجات",
+                        d: "مجموع أسعار محتويات البوكس",
+                      },
+                    ] as { v: BoxPriceType; t: string; d: string }[]
+                  ).map((o) => (
+                    <button
+                      key={o.v}
+                      type="button"
+                      onClick={() => setForm({ ...form, boxPriceType: o.v })}
+                      className={`rounded-xl border p-2.5 text-right text-sm transition ${
+                        form.boxPriceType === o.v
+                          ? "border-blue-600 bg-blue-600/10"
+                          : "border-navy-950/15 bg-white hover:border-blue-500"
+                      }`}
+                    >
+                      <div className="font-bold text-navy-800">{o.t}</div>
+                      <div className="text-[11px] text-navy-500">{o.d}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* العناصر المختارة */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="label !mb-0">
+                    المنتجات داخل البوكس ({form.boxItems.length})
+                  </label>
+                  {form.boxItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearBoxItems}
+                      className="text-xs font-semibold text-red-600 hover:underline"
+                    >
+                      مسح الكل
+                    </button>
+                  )}
+                </div>
+                {form.boxItems.length === 0 ? (
+                  <p className="text-xs text-navy-400">
+                    لم تُضف أي منتج بعد. استخدم الإضافة السريعة أو البحث بالأسفل.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {form.boxItems.map((b) => {
+                      const p = boxItemProducts.get(b.productId);
+                      return (
+                        <div
+                          key={b.productId}
+                          className="flex items-center gap-2 rounded-lg border border-navy-950/10 bg-white p-2"
+                        >
+                          <span className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-md bg-navy-50">
+                            {p?.images?.[0] && (
+                              <Image
+                                src={p.images[0]}
+                                alt={p?.name || ""}
+                                fill
+                                sizes="40px"
+                                className="object-cover"
+                              />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-sm text-navy-800">
+                            {p?.name || "—"}
+                            <span className="mr-1 text-[11px] text-navy-400">
+                              {catMap.get(p?.categoryId || "") || ""}
+                            </span>
+                          </span>
+                          <div className="inline-flex items-center rounded-lg border border-navy-950/15">
+                            <button
+                              type="button"
+                              onClick={() => updateBoxQty(b.productId, -1)}
+                              className="grid h-7 w-7 place-items-center text-navy-700"
+                            >
+                              <MinusIcon className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="w-7 text-center text-sm font-bold">
+                              {b.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateBoxQty(b.productId, 1)}
+                              className="grid h-7 w-7 place-items-center text-navy-700"
+                            >
+                              <PlusIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeBoxItem(b.productId)}
+                            className="grid h-7 w-8 place-items-center rounded-lg border border-red-400/40 text-red-600"
+                          >
+                            <TrashIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* الإضافة السريعة حسب القسم */}
+              <div>
+                <label className="label">إضافة سريعة (كل منتجات قسم)</label>
+                <div className="flex flex-wrap gap-2">
+                  {quickAddCategories.map((c) => {
+                    const cnt = products.filter(
+                      (p) => p.categoryId === c.id && p.id !== editing?.id
+                    ).length;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => addCategoryToBox(c.id)}
+                        disabled={cnt === 0}
+                        className="badge border border-blue-600/30 bg-white text-navy-700 hover:border-blue-500 disabled:opacity-40"
+                      >
+                        + كل {c.name} ({cnt})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* بحث وإضافة فردية */}
+              <div>
+                <label className="label">إضافة منتج محدد</label>
+                <div className="relative mb-2">
+                  <SearchIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+                  <input
+                    value={boxSearch}
+                    onChange={(e) => setBoxSearch(e.target.value)}
+                    placeholder="ابحث بالاسم..."
+                    className="input pr-9 !py-2 text-sm"
+                  />
+                </div>
+                <div className="max-h-52 space-y-1 overflow-y-auto rounded-lg border border-navy-950/10 p-1">
+                  {boxCandidateProducts.slice(0, 40).map((p) => {
+                    const added = form.boxItems.some(
+                      (b) => b.productId === p.id
+                    );
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => addBoxItem(p.id)}
+                        disabled={added}
+                        className={`flex w-full items-center gap-2 rounded-md p-1.5 text-right text-sm ${
+                          added ? "opacity-40" : "hover:bg-blue-600/5"
+                        }`}
+                      >
+                        <span className="relative h-8 w-8 flex-shrink-0 overflow-hidden rounded bg-navy-50">
+                          {p.images?.[0] && (
+                            <Image
+                              src={p.images[0]}
+                              alt={p.name}
+                              fill
+                              sizes="32px"
+                              className="object-cover"
+                            />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-navy-800">
+                          {p.name}
+                        </span>
+                        <span className="text-[11px] text-navy-400">
+                          {catMap.get(p.categoryId) || ""}
+                        </span>
+                        {added ? (
+                          <CheckIcon className="h-4 w-4 text-blue-600" />
+                        ) : (
+                          <PlusIcon className="h-4 w-4 text-navy-500" />
+                        )}
+                      </button>
+                    );
+                  })}
+                  {boxCandidateProducts.length === 0 && (
+                    <p className="p-2 text-center text-xs text-navy-400">
+                      لا توجد منتجات مطابقة
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           )}
