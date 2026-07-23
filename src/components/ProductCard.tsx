@@ -19,10 +19,15 @@ export default function ProductCard({
   const { addItem, items } = useCart();
   const [added, setAdded] = useState(false);
   const isUnique = !!product.size || !!product.musarType;
+  const isBox =
+    product.boxContentType === "choice" ||
+    product.boxContentType === "fixed" ||
+    (product.boxItems?.length || 0) > 0;
   const hasChoices =
     (product.options?.length || 0) > 0 ||
     !!product.boxPrice ||
-    (product.variants?.length || 0) > 0;
+    (product.variants?.length || 0) > 0 ||
+    isBox;
 
   // القطع الفريدة (كمة/مصار) تختفي من العرض بمجرد إضافتها للسلة، وترجع عند حذفها
   const hiddenUnique =
@@ -122,7 +127,7 @@ export default function ProductCard({
               className="btn-outline w-full !py-2.5"
             >
               <BagIcon className="h-4 w-4" />
-              اختر الخيارات
+              {isBox ? "اطلب البوكس" : "اختر الخيارات"}
             </Link>
           ) : (
             <button

@@ -704,7 +704,10 @@ function RelatedItem({ product }: { product: Product }) {
   const hasChoices =
     (product.options?.length || 0) > 0 ||
     !!product.boxPrice ||
-    (product.variants?.length || 0) > 0;
+    (product.variants?.length || 0) > 0 ||
+    product.boxContentType === "choice" ||
+    product.boxContentType === "fixed" ||
+    (product.boxItems?.length || 0) > 0;
   const pct = discountPct(product.price, product.oldPrice);
 
   if (isUnique && items.some((i) => i.productId === product.id)) return null;
