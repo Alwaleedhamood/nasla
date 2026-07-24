@@ -354,7 +354,7 @@ export default function ProductDetails({
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                           {g.items.map((it) => {
                             const active =
                               selectedByCat[g.categoryId] === it.productId;
@@ -363,31 +363,40 @@ export default function ProductDetails({
                                 key={it.productId}
                                 type="button"
                                 onClick={() => selectOne(g.categoryId, it.productId)}
-                                className={`flex w-24 flex-col items-center gap-1 rounded-xl border p-2 text-center transition ${
+                                className={`relative overflow-hidden rounded-2xl border bg-white text-right transition ${
                                   active
-                                    ? "border-blue-600 bg-white ring-2 ring-blue-600/30"
-                                    : "border-navy-950/15 bg-white hover:border-blue-500"
+                                    ? "border-blue-600 ring-2 ring-blue-600/40"
+                                    : "border-navy-950/15 hover:border-blue-500"
                                 }`}
                                 title={it.name}
                               >
-                                <span className="relative block h-16 w-16 overflow-hidden rounded-lg bg-navy-50">
+                                <span className="relative block aspect-square w-full overflow-hidden bg-navy-50">
                                   {it.image ? (
                                     <Image
                                       src={it.image}
                                       alt={it.name}
                                       fill
-                                      sizes="64px"
+                                      sizes="(max-width: 640px) 45vw, 200px"
                                       className="object-cover"
                                     />
                                   ) : null}
                                   {active && (
-                                    <span className="absolute inset-0 grid place-items-center bg-blue-600/30">
-                                      <CheckIcon className="h-5 w-5 text-white" />
+                                    <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-blue-600 text-white shadow-md">
+                                      <CheckIcon className="h-4 w-4" />
                                     </span>
                                   )}
                                 </span>
-                                <span className="line-clamp-2 text-[11px] font-medium text-navy-800">
-                                  {it.name}
+                                <span className="block p-2">
+                                  <span className="line-clamp-2 text-xs font-semibold text-navy-800">
+                                    {it.name}
+                                  </span>
+                                  {product.boxPriceType === "sum" &&
+                                    typeof it.price === "number" &&
+                                    it.price > 0 && (
+                                      <span className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-blue-700">
+                                        {formatPrice(it.price)} <RiyalIcon />
+                                      </span>
+                                    )}
                                 </span>
                               </button>
                             );
@@ -400,31 +409,33 @@ export default function ProductDetails({
               ) : (
                 <>
                   <span className="label">محتويات البوكس</span>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     {boxContents.map((it) => (
                       <div
                         key={it.productId}
-                        className="flex w-24 flex-col items-center gap-1 rounded-xl border border-navy-950/10 bg-white p-2 text-center"
+                        className="relative overflow-hidden rounded-2xl border border-navy-950/10 bg-white text-right"
                       >
-                        <span className="relative block h-16 w-16 overflow-hidden rounded-lg bg-navy-50">
+                        <span className="relative block aspect-square w-full overflow-hidden bg-navy-50">
                           {it.image ? (
                             <Image
                               src={it.image}
                               alt={it.name}
                               fill
-                              sizes="64px"
+                              sizes="(max-width: 640px) 45vw, 200px"
                               className="object-cover"
                             />
                           ) : null}
+                          {it.quantity > 1 && (
+                            <span className="absolute right-2 top-2 rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-bold text-white shadow-md">
+                              ×{it.quantity}
+                            </span>
+                          )}
                         </span>
-                        <span className="line-clamp-2 text-[11px] font-medium text-navy-800">
-                          {it.name}
-                        </span>
-                        {it.quantity > 1 && (
-                          <span className="text-[10px] text-navy-500">
-                            ×{it.quantity}
+                        <span className="block p-2">
+                          <span className="line-clamp-2 text-xs font-semibold text-navy-800">
+                            {it.name}
                           </span>
-                        )}
+                        </span>
                       </div>
                     ))}
                   </div>
