@@ -80,10 +80,11 @@ export async function POST(req: Request) {
           );
         }
       }
-      // خيارات بسعر إضافي (مثل ترقية نوع المصار) — تُضاف على سعر البوكس
-      unitPrice += computeBoxOptionsSurcharge(
-        product.boxOptions,
-        item.selectedOptions
+      // خيارات نوع المصار — تزيد أو تنقص سعر البوكس (لا يقل عن صفر)
+      unitPrice = Math.max(
+        0,
+        unitPrice +
+          computeBoxOptionsSurcharge(product.boxOptions, item.selectedOptions)
       );
     }
 

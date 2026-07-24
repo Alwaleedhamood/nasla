@@ -535,7 +535,11 @@ export default function AdminProductsPage() {
         ...f.boxOptions,
         {
           name: "نوع المصار",
-          choices: [{ label: "", price: "" }],
+          choices: [
+            // النوع الأساسي المشمول (مبلغ 0) + خانة لنوع إضافي
+            { label: musarTypes[0]?.name || "", price: "0" },
+            { label: "", price: "" },
+          ],
         },
       ],
     }));
@@ -636,9 +640,11 @@ export default function AdminProductsPage() {
       .filter((p) => p.categoryId !== boskatCatId && p.id !== editing?.id)
       .filter((p) => (bq ? p.name.toLowerCase().includes(bq) : true));
   }, [products, boskatCatId, editing, boxSearch]);
-  // الأقسام (عدا البوسكات) لأزرار الإضافة السريعة
+  // الأقسام (عدا البوسكات والمصار) لأزرار الإضافة السريعة
+  // المصار يُدار عبر «خيارات نوع المصار» بالأسفل (نوع أساسي + ترقيات بسعر)، لا كمحتوى مجمّع
   const quickAddCategories = categories.filter(
-    (c) => c.slug !== BOSKAT_CATEGORY_SLUG
+    (c) =>
+      c.slug !== BOSKAT_CATEGORY_SLUG && c.slug !== MUSAR_CATEGORY_SLUG
   );
 
   return (
@@ -1529,7 +1535,9 @@ export default function AdminProductsPage() {
               {/* خيارات بسعر إضافي (مثل نوع المصار) */}
               <div className="rounded-xl border border-blue-600/20 bg-blue-600/5 p-3">
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="label !mb-0">خيارات بسعر إضافي (اختياري)</label>
+                  <label className="label !mb-0">
+                    نوع المصار داخل البوكس (اختياري)
+                  </label>
                   <button
                     type="button"
                     onClick={addBoxOption}
@@ -1538,10 +1546,11 @@ export default function AdminProductsPage() {
                     + إضافة مجموعة خيارات
                   </button>
                 </div>
-                <p className="mb-3 text-[11px] text-navy-500">
-                  اختر الأنواع من قسم «أنواع المصار» عبر القائمة، وحدّد الزيادة
-                  لكل نوع. مثال: نص ترمة = 0 (مشمول)، سوبر ترمة = +10. يختار العميل
-                  نوعًا واحدًا ويُضاف مبلغه لسعر البوكس.
+                <p className="mb-3 text-[11px] leading-5 text-navy-500">
+                  اختر أنواع المصار من القائمة (من قسم «أنواع المصار»). النوع
+                  الأساسي المشمول اجعل مبلغه <b>0</b> (مثال: نص ترمة = 0). للأنواع
+                  الأخرى ضع مبلغًا موجبًا للزيادة (سوبر ترمة = 10) أو سالبًا للخصم
+                  (‑5). يختار العميل نوعًا واحدًا ويتغيّر سعر البوكس تلقائيًا.
                 </p>
 
                 {form.boxOptions.length === 0 ? (
@@ -1602,20 +1611,23 @@ export default function AdminProductsPage() {
                               <div className="relative w-28 flex-shrink-0">
                                 <input
                                   value={ch.price}
-                                  onChange={(e) =>
-                                    updateBoxOptionChoice(oi, ci, {
-                                      price: e.target.value.replace(
-                                        /[^\d.]/g,
-                                        ""
-                                      ),
-                                    })
-                                  }
-                                  inputMode="decimal"
+                                  onChange={(e) => {
+                                    let v = e.target.value.replace(
+                                      /[^\d.-]/g,
+                                      ""
+                                    );
+                                    v =
+                                      (v.startsWith("-") ? "-" : "") +
+                                      v.replace(/-/g, "");
+                                    updateBoxOptionChoice(oi, ci, { price: v });
+                                  }}
+                                  inputMode="text"
                                   placeholder="0"
+                                  title="0 = مشمول، رقم موجب = زيادة، رقم سالب = خصم"
                                   className="input !py-1.5 pl-10 text-sm"
                                 />
                                 <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-navy-400">
-                                  +{CURRENCY}
+                                  {CURRENCY}
                                 </span>
                               </div>
                               <button

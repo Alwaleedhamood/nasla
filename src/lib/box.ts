@@ -46,7 +46,8 @@ export function sanitizeBoxOptions(input: unknown): BoxOption[] {
       const cr = c as Record<string, unknown>;
       const label = String(cr.label ?? "").trim();
       if (!label) continue;
-      const price = Math.max(0, Number(cr.price) || 0);
+      // السعر قد يكون موجبًا (زيادة) أو سالبًا (نقص) أو صفرًا (مشمول)
+      const price = Number(cr.price) || 0;
       choices.push({ label, price });
     }
     if (choices.length) out.push({ name, choices });

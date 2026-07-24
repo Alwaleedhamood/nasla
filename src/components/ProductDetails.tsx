@@ -189,7 +189,7 @@ export default function ProductDetails({
       ? boxEffectivePrice
       : effectivePrice;
   const displayPrice = isBox
-    ? boxBasePrice + boxOptionsSurcharge
+    ? Math.max(0, boxBasePrice + boxOptionsSurcharge)
     : effectivePrice;
   const pct = discountPct(displayPrice, effectiveOldPrice);
 
@@ -505,6 +505,10 @@ export default function ProductDetails({
                             {c.price > 0 ? (
                               <span className="flex items-center gap-1 font-bold text-blue-700">
                                 +{formatPrice(c.price)} <RiyalIcon />
+                              </span>
+                            ) : c.price < 0 ? (
+                              <span className="flex items-center gap-1 font-bold text-green-700">
+                                −{formatPrice(Math.abs(c.price))} <RiyalIcon />
                               </span>
                             ) : (
                               <span className="text-navy-400">مشمول بالسعر</span>
