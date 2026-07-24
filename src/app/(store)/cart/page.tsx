@@ -91,17 +91,22 @@ function buildWhatsAppMessage(opts: {
     });
     lines.push(`الكمية: ${it.quantity}`);
     lines.push(`السعر: ${money(it.price * it.quantity)}`);
-    // محتويات البوكس (إن وجدت)
-    if (it.boxItems?.length) {
-      lines.push("محتويات البوكس:");
-      it.boxItems.forEach((b) => {
-        lines.push(`- ${b.name}${b.quantity > 1 ? ` ×${b.quantity}` : ""}`);
-      });
-    }
     const img = getAbsoluteImageUrl(it.image);
     if (img) {
       lines.push("صورة المنتج:");
       lines.push(img);
+    }
+    // محتويات البوكس (إن وجدت) — الاسم + صورة كل قطعة اختارها الزبون
+    if (it.boxItems?.length) {
+      lines.push("");
+      lines.push("محتويات البوكس:");
+      it.boxItems.forEach((b, bi) => {
+        lines.push(
+          `${bi + 1}) ${b.name}${b.quantity > 1 ? ` ×${b.quantity}` : ""}`
+        );
+        const bimg = getAbsoluteImageUrl(b.image);
+        if (bimg) lines.push(bimg);
+      });
     }
     lines.push("");
   });
