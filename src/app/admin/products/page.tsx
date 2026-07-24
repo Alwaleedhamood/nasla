@@ -1539,8 +1539,9 @@ export default function AdminProductsPage() {
                   </button>
                 </div>
                 <p className="mb-3 text-[11px] text-navy-500">
-                  مثال: «نوع المصار» — نص ترمة ستاندر بسعر إضافي 0 (مشمول)، سوبر
-                  ترمة +10. يختار العميل واحدًا ويُضاف مبلغه لسعر البوكس.
+                  اختر الأنواع من قسم «أنواع المصار» عبر القائمة، وحدّد الزيادة
+                  لكل نوع. مثال: نص ترمة = 0 (مشمول)، سوبر ترمة = +10. يختار العميل
+                  نوعًا واحدًا ويُضاف مبلغه لسعر البوكس.
                 </p>
 
                 {form.boxOptions.length === 0 ? (
@@ -1574,16 +1575,30 @@ export default function AdminProductsPage() {
                         <div className="space-y-2">
                           {opt.choices.map((ch, ci) => (
                             <div key={ci} className="flex items-center gap-2">
-                              <input
+                              <select
                                 value={ch.label}
                                 onChange={(e) =>
                                   updateBoxOptionChoice(oi, ci, {
                                     label: e.target.value,
                                   })
                                 }
-                                placeholder="اسم الخيار (مثال: سوبر ترمة)"
                                 className="input !py-1.5 flex-1 text-sm"
-                              />
+                              >
+                                <option value="">اختر نوع المصار…</option>
+                                {musarTypes.map((t) => (
+                                  <option key={t.name} value={t.name}>
+                                    {t.name} ({formatPrice(t.price)} {CURRENCY})
+                                  </option>
+                                ))}
+                                {ch.label &&
+                                  !musarTypes.some(
+                                    (t) => t.name === ch.label
+                                  ) && (
+                                    <option value={ch.label}>
+                                      {ch.label}
+                                    </option>
+                                  )}
+                              </select>
                               <div className="relative w-28 flex-shrink-0">
                                 <input
                                   value={ch.price}
