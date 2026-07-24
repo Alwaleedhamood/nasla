@@ -351,12 +351,18 @@ export default function AdminProductsPage() {
       return;
     }
     if (isBoskat) {
-      if (form.boxItems.length < 1) {
-        setError("أضف محتويات البوكس (منتجًا واحدًا على الأقل)");
+      const hasBoxOptions = form.boxOptions.some(
+        (o) => o.name.trim() && o.choices.some((c) => c.label.trim())
+      );
+      // البوكس صالح إذا كان فيه منتجات محتوى أو خيارات (نوع مصار/عطر…)
+      if (form.boxItems.length < 1 && !hasBoxOptions) {
+        setError("أضف محتوى للبوكس: منتجات، أو خيارات مثل نوع المصار/العطر");
         return;
       }
       if (form.boxContentType === "choice" && form.boxItems.length < 2) {
-        setError("للاختيار: أضف منتجين على الأقل ليختار العميل بينهما");
+        setError(
+          "لاختيار العميل بين المنتجات: أضف منتجين على الأقل، أو استخدم «محتوى ثابت» مع الخيارات"
+        );
         return;
       }
     }
@@ -1552,6 +1558,11 @@ export default function AdminProductsPage() {
                   الأخرى ضع مبلغًا موجبًا للزيادة (سوبر ترمة = 10) أو سالبًا للخصم
                   (‑5). يختار العميل نوعًا واحدًا ويتغيّر سعر البوكس تلقائيًا.
                 </p>
+                <datalist id="box-option-choice-list">
+                  {musarTypes.map((t) => (
+                    <option key={t.name} value={t.name} />
+                  ))}
+                </datalist>
 
                 {form.boxOptions.length === 0 ? (
                   <p className="text-xs text-navy-400">
@@ -1584,30 +1595,17 @@ export default function AdminProductsPage() {
                         <div className="space-y-2">
                           {opt.choices.map((ch, ci) => (
                             <div key={ci} className="flex items-center gap-2">
-                              <select
+                              <input
                                 value={ch.label}
                                 onChange={(e) =>
                                   updateBoxOptionChoice(oi, ci, {
                                     label: e.target.value,
                                   })
                                 }
+                                list="box-option-choice-list"
+                                placeholder="اختر نوع المصار أو اكتب (مثل: عطر)"
                                 className="input !py-1.5 flex-1 text-sm"
-                              >
-                                <option value="">اختر نوع المصار…</option>
-                                {musarTypes.map((t) => (
-                                  <option key={t.name} value={t.name}>
-                                    {t.name} ({formatPrice(t.price)} {CURRENCY})
-                                  </option>
-                                ))}
-                                {ch.label &&
-                                  !musarTypes.some(
-                                    (t) => t.name === ch.label
-                                  ) && (
-                                    <option value={ch.label}>
-                                      {ch.label}
-                                    </option>
-                                  )}
-                              </select>
+                              />
                               <div className="relative w-28 flex-shrink-0">
                                 <input
                                   value={ch.price}
