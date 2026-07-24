@@ -5,6 +5,7 @@ import {
   normalizeBoxContentType,
   normalizeBoxPriceType,
   sanitizeBoxItems,
+  sanitizeBoxOptions,
 } from "@/lib/box";
 
 export const dynamic = "force-dynamic";
@@ -94,6 +95,13 @@ export async function PUT(
       body.boxPriceType !== undefined
         ? normalizeBoxPriceType(body.boxPriceType)
         : current.boxPriceType,
+    boxOptions:
+      body.boxOptions !== undefined
+        ? (() => {
+            const o = sanitizeBoxOptions(body.boxOptions);
+            return o.length ? o : undefined;
+          })()
+        : current.boxOptions,
     freeDelivery:
       body.freeDelivery !== undefined
         ? !!body.freeDelivery

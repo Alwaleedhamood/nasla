@@ -38,6 +38,16 @@ interface OptionDraft {
   values: string; // comma separated
 }
 
+// مسودة خيار البوكس بسعر إضافي (السعر كنص أثناء التحرير)
+interface BoxOptionChoiceDraft {
+  label: string;
+  price: string;
+}
+interface BoxOptionDraft {
+  name: string;
+  choices: BoxOptionChoiceDraft[];
+}
+
 interface VariantDraft {
   label: string;
   image: string;
@@ -59,6 +69,7 @@ interface Form {
   boxItems: BoxItem[];
   boxContentType: BoxContentType;
   boxPriceType: BoxPriceType;
+  boxOptions: BoxOptionDraft[];
   freeDelivery: boolean;
   freeDeliveryHome: boolean;
   featured: boolean;
@@ -81,6 +92,7 @@ const emptyForm: Form = {
   boxItems: [],
   boxContentType: "fixed",
   boxPriceType: "fixed",
+  boxOptions: [],
   freeDelivery: false,
   freeDeliveryHome: false,
   featured: false,
@@ -298,6 +310,13 @@ export default function AdminProductsPage() {
       })),
       boxContentType: p.boxContentType || "fixed",
       boxPriceType: p.boxPriceType || "fixed",
+      boxOptions: (p.boxOptions || []).map((o) => ({
+        name: o.name,
+        choices: (o.choices || []).map((c) => ({
+          label: c.label,
+          price: c.price ? String(c.price) : "",
+        })),
+      })),
       freeDelivery: !!p.freeDelivery,
       freeDeliveryHome: !!p.freeDeliveryHome,
       featured: !!p.featured,
@@ -385,6 +404,19 @@ export default function AdminProductsPage() {
       boxItems: isBoskat ? form.boxItems : undefined,
       boxContentType: isBoskat ? form.boxContentType : undefined,
       boxPriceType: isBoskat ? form.boxPriceType : undefined,
+      boxOptions: isBoskat
+        ? form.boxOptions
+            .map((o) => ({
+              name: o.name.trim(),
+              choices: o.choices
+                .filter((c) => c.label.trim())
+                .map((c) => ({
+                  label: c.label.trim(),
+                  price: Number(c.price) || 0,
+                })),
+            }))
+            .filter((o) => o.name && o.choices.length)
+        : undefined,
       requiredSelectionCount: undefined,
       freeDelivery: form.freeDelivery,
       freeDeliveryHome: form.freeDeliveryHome,
@@ -494,6 +526,67 @@ export default function AdminProductsPage() {
       boxItems: f.boxItems.filter((b) => b.productId !== productId),
     }));
   const clearBoxItems = () => setForm((f) => ({ ...f, boxItems: [] }));
+
+  // ——— خيارات البوكس بسعر إضافي (مثل نوع المصار) ———
+  const addBoxOption = () =>
+    setForm((f) => ({
+      ...f,
+      boxOptions: [
+        ...f.boxOptions,
+        {
+          name: "نوع المصار",
+          choices: [{ label: "", price: "" }],
+        },
+      ],
+    }));
+  const removeBoxOption = (oi: number) =>
+    setForm((f) => ({
+      ...f,
+      boxOptions: f.boxOptions.filter((_, idx) => idx !== oi),
+    }));
+  const updateBoxOptionName = (oi: number, name: string) =>
+    setForm((f) => ({
+      ...f,
+      boxOptions: f.boxOptions.map((o, idx) =>
+        idx === oi ? { ...o, name } : o
+      ),
+    }));
+  const addBoxOptionChoice = (oi: number) =>
+    setForm((f) => ({
+      ...f,
+      boxOptions: f.boxOptions.map((o, idx) =>
+        idx === oi
+          ? { ...o, choices: [...o.choices, { label: "", price: "" }] }
+          : o
+      ),
+    }));
+  const updateBoxOptionChoice = (
+    oi: number,
+    ci: number,
+    patch: Partial<BoxOptionChoiceDraft>
+  ) =>
+    setForm((f) => ({
+      ...f,
+      boxOptions: f.boxOptions.map((o, idx) =>
+        idx === oi
+          ? {
+              ...o,
+              choices: o.choices.map((c, cidx) =>
+                cidx === ci ? { ...c, ...patch } : c
+              ),
+            }
+          : o
+      ),
+    }));
+  const removeBoxOptionChoice = (oi: number, ci: number) =>
+    setForm((f) => ({
+      ...f,
+      boxOptions: f.boxOptions.map((o, idx) =>
+        idx === oi
+          ? { ...o, choices: o.choices.filter((_, cidx) => cidx !== ci) }
+          : o
+      ),
+    }));
   // إضافة كل منتجات قسم دفعة واحدة (مثل: كل الساعات)
   const addCategoryToBox = (categoryId: string) =>
     setForm((f) => {
@@ -1431,6 +1524,106 @@ export default function AdminProductsPage() {
                     </p>
                   )}
                 </div>
+              </div>
+
+              {/* خيارات بسعر إضافي (مثل نوع المصار) */}
+              <div className="rounded-xl border border-blue-600/20 bg-blue-600/5 p-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="label !mb-0">خيارات بسعر إضافي (اختياري)</label>
+                  <button
+                    type="button"
+                    onClick={addBoxOption}
+                    className="text-xs font-bold text-blue-700 hover:underline"
+                  >
+                    + إضافة مجموعة خيارات
+                  </button>
+                </div>
+                <p className="mb-3 text-[11px] text-navy-500">
+                  مثال: «نوع المصار» — نص ترمة ستاندر بسعر إضافي 0 (مشمول)، سوبر
+                  ترمة +10. يختار العميل واحدًا ويُضاف مبلغه لسعر البوكس.
+                </p>
+
+                {form.boxOptions.length === 0 ? (
+                  <p className="text-xs text-navy-400">
+                    لا توجد خيارات إضافية. البوكس يُباع بسعره الأساسي فقط.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {form.boxOptions.map((opt, oi) => (
+                      <div
+                        key={oi}
+                        className="rounded-lg border border-navy-950/10 bg-white p-2.5"
+                      >
+                        <div className="mb-2 flex items-center gap-2">
+                          <input
+                            value={opt.name}
+                            onChange={(e) =>
+                              updateBoxOptionName(oi, e.target.value)
+                            }
+                            placeholder="اسم المجموعة (مثال: نوع المصار)"
+                            className="input !py-2 flex-1 text-sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeBoxOption(oi)}
+                            className="grid h-8 w-8 flex-shrink-0 place-items-center rounded-lg border border-red-200 text-red-600"
+                          >
+                            <TrashIcon className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="space-y-2">
+                          {opt.choices.map((ch, ci) => (
+                            <div key={ci} className="flex items-center gap-2">
+                              <input
+                                value={ch.label}
+                                onChange={(e) =>
+                                  updateBoxOptionChoice(oi, ci, {
+                                    label: e.target.value,
+                                  })
+                                }
+                                placeholder="اسم الخيار (مثال: سوبر ترمة)"
+                                className="input !py-1.5 flex-1 text-sm"
+                              />
+                              <div className="relative w-28 flex-shrink-0">
+                                <input
+                                  value={ch.price}
+                                  onChange={(e) =>
+                                    updateBoxOptionChoice(oi, ci, {
+                                      price: e.target.value.replace(
+                                        /[^\d.]/g,
+                                        ""
+                                      ),
+                                    })
+                                  }
+                                  inputMode="decimal"
+                                  placeholder="0"
+                                  className="input !py-1.5 pl-10 text-sm"
+                                />
+                                <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-navy-400">
+                                  +{CURRENCY}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeBoxOptionChoice(oi, ci)}
+                                className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-navy-400 hover:text-red-600"
+                              >
+                                <MinusIcon className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => addBoxOptionChoice(oi)}
+                            className="text-xs font-semibold text-blue-700 hover:underline"
+                          >
+                            + إضافة خيار
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

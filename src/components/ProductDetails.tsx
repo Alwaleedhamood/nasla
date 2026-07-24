@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BoxLineItem, Product } from "@/lib/types";
+import { computeBoxOptionsSurcharge } from "@/lib/box";
 import { useCart } from "@/context/CartContext";
 import {
   BOX_OPTION_NAME,
@@ -140,6 +141,25 @@ export default function ProductDetails({
       [categoryId]: s[categoryId] === productId ? "" : productId,
     }));
 
+  // خيارات البوكس بسعر إضافي (مثل نوع المصار): اختيار افتراضي = أول خيار من كل مجموعة
+  const boxOptions = useMemo(
+    () => (isBox ? product.boxOptions || [] : []),
+    [isBox, product.boxOptions]
+  );
+  const [selectedBoxOptions, setSelectedBoxOptions] = useState<
+    Record<string, string>
+  >(() => {
+    const init: Record<string, string> = {};
+    (product.boxOptions || []).forEach((o) => {
+      if (o.choices[0]) init[o.name] = o.choices[0].label;
+    });
+    return init;
+  });
+  const boxOptionsSurcharge = useMemo(
+    () => computeBoxOptionsSurcharge(boxOptions, selectedBoxOptions),
+    [boxOptions, selectedBoxOptions]
+  );
+
   const chosenBoxItems = useMemo(
     () =>
       boxContents.filter(
@@ -164,10 +184,13 @@ export default function ProductDetails({
     return undefined;
   }, [isChoiceBox, product.boxPriceType, chosenBoxItems]);
 
-  const displayPrice =
+  const boxBasePrice =
     boxEffectivePrice !== undefined && boxEffectivePrice > 0
       ? boxEffectivePrice
       : effectivePrice;
+  const displayPrice = isBox
+    ? boxBasePrice + boxOptionsSurcharge
+    : effectivePrice;
   const pct = discountPct(displayPrice, effectiveOldPrice);
 
   const add = () => {
@@ -184,6 +207,7 @@ export default function ProductDetails({
           ...(hasVariants
             ? { [VARIANT_OPTION_NAME]: variants[activeImg]?.label }
             : {}),
+          ...(isBox ? selectedBoxOptions : {}),
         },
         unique: isUnique,
         musar: !!product.musarType,
@@ -441,6 +465,57 @@ export default function ProductDetails({
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {/* خيارات إضافية للبوكس (مثل نوع المصار) */}
+          {isBox && boxOptions.length > 0 && (
+            <div className="mt-5 space-y-4">
+              {boxOptions.map((opt) => (
+                <div key={opt.name}>
+                  <span className="label">{opt.name}</span>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {opt.choices.map((c) => {
+                      const active = selectedBoxOptions[opt.name] === c.label;
+                      return (
+                        <button
+                          key={c.label}
+                          type="button"
+                          onClick={() =>
+                            setSelectedBoxOptions((s) => ({
+                              ...s,
+                              [opt.name]: c.label,
+                            }))
+                          }
+                          className={`rounded-xl border p-2.5 text-right text-sm transition ${
+                            active
+                              ? "border-blue-600 bg-blue-600/10 ring-1 ring-blue-600/40"
+                              : "border-navy-950/15 bg-white hover:border-blue-500"
+                          }`}
+                        >
+                          <span className="flex items-center justify-between gap-1">
+                            <span className="font-semibold text-navy-800">
+                              {c.label}
+                            </span>
+                            {active && (
+                              <CheckIcon className="h-4 w-4 flex-shrink-0 text-blue-600" />
+                            )}
+                          </span>
+                          <span className="mt-0.5 block text-[11px]">
+                            {c.price > 0 ? (
+                              <span className="flex items-center gap-1 font-bold text-blue-700">
+                                +{formatPrice(c.price)} <RiyalIcon />
+                              </span>
+                            ) : (
+                              <span className="text-navy-400">مشمول بالسعر</span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 

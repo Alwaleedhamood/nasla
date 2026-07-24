@@ -6,6 +6,7 @@ import {
   normalizeBoxContentType,
   normalizeBoxPriceType,
   sanitizeBoxItems,
+  sanitizeBoxOptions,
 } from "@/lib/box";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +76,10 @@ export async function POST(req: Request) {
       ? Math.max(1, Math.floor(Number(body.requiredSelectionCount) || 1))
       : undefined,
     boxPriceType: normalizeBoxPriceType(body.boxPriceType),
+    boxOptions: (() => {
+      const o = sanitizeBoxOptions(body.boxOptions);
+      return o.length ? o : undefined;
+    })(),
     freeDelivery: !!body.freeDelivery,
     freeDeliveryHome: !!body.freeDeliveryHome,
     featured: !!body.featured,

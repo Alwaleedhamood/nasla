@@ -9,7 +9,12 @@ import {
   DELIVERY_OFFICE_FEE,
   DeliveryMethod,
 } from "@/lib/constants";
-import { isBoxProduct, resolveBoxItems, sanitizeBoxItems } from "@/lib/box";
+import {
+  computeBoxOptionsSurcharge,
+  isBoxProduct,
+  resolveBoxItems,
+  sanitizeBoxItems,
+} from "@/lib/box";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +80,11 @@ export async function POST(req: Request) {
           );
         }
       }
+      // خيارات بسعر إضافي (مثل ترقية نوع المصار) — تُضاف على سعر البوكس
+      unitPrice += computeBoxOptionsSurcharge(
+        product.boxOptions,
+        item.selectedOptions
+      );
     }
 
     const lineItem: OrderItem = {

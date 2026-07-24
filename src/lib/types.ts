@@ -31,6 +31,18 @@ export type BoxContentType = "fixed" | "choice";
 // طريقة حساب سعر البوكس: سعر ثابت للبوكس، أو مجموع أسعار محتوياته
 export type BoxPriceType = "fixed" | "sum";
 
+// خيار بسعر إضافي داخل البوكس (مثل: ترقية نوع المصار)
+// price = المبلغ الإضافي الذي يُضاف لسعر البوكس (0 = مشمول في السعر)
+export interface BoxOptionChoice {
+  label: string;
+  price: number;
+}
+// مجموعة خيارات (مثل: "نوع المصار") — يختار العميل واحدًا منها
+export interface BoxOption {
+  name: string;
+  choices: BoxOptionChoice[];
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -50,6 +62,7 @@ export interface Product {
   boxContentType?: BoxContentType; // ثابت أو قابل لاختيار العميل
   requiredSelectionCount?: number; // عدد المنتجات التي يجب على العميل اختيارها (choice)
   boxPriceType?: BoxPriceType; // ثابت أو محسوب من المنتجات المختارة
+  boxOptions?: BoxOption[]; // خيارات بسعر إضافي (مثل نوع المصار: نص ترمة مشمول، سوبر ترمة +10)
   freeDelivery?: boolean; // توصيل مجاني إلى المكتب لهذا المنتج
   freeDeliveryHome?: boolean; // توصيل مجاني إلى المنزل لهذا المنتج
   featured?: boolean;

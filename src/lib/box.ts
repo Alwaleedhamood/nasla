@@ -1,4 +1,11 @@
-import { BoxContentType, BoxItem, BoxLineItem, BoxPriceType, Product } from "./types";
+import {
+  BoxContentType,
+  BoxItem,
+  BoxLineItem,
+  BoxOption,
+  BoxPriceType,
+  Product,
+} from "./types";
 
 // تطبيع محتويات البوكس القادمة من الطلبات (مرجعية بالـ productId فقط)
 export function sanitizeBoxItems(input: unknown): BoxItem[] {
@@ -21,6 +28,47 @@ export function normalizeBoxContentType(v: unknown): BoxContentType | undefined 
 
 export function normalizeBoxPriceType(v: unknown): BoxPriceType | undefined {
   return v === "sum" ? "sum" : v === "fixed" ? "fixed" : undefined;
+}
+
+// تطبيع خيارات البوكس بسعر إضافي (مثل: نوع المصار)
+export function sanitizeBoxOptions(input: unknown): BoxOption[] {
+  if (!Array.isArray(input)) return [];
+  const out: BoxOption[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") continue;
+    const rec = raw as Record<string, unknown>;
+    const name = String(rec.name ?? "").trim();
+    if (!name) continue;
+    const choicesRaw = Array.isArray(rec.choices) ? rec.choices : [];
+    const choices = [];
+    for (const c of choicesRaw) {
+      if (!c || typeof c !== "object") continue;
+      const cr = c as Record<string, unknown>;
+      const label = String(cr.label ?? "").trim();
+      if (!label) continue;
+      const price = Math.max(0, Number(cr.price) || 0);
+      choices.push({ label, price });
+    }
+    if (choices.length) out.push({ name, choices });
+  }
+  return out;
+}
+
+// حساب المبلغ الإضافي من خيارات البوكس بناءً على اختيارات العميل
+// selectedOptions: { "نوع المصار": "سوبر ترمة", ... }
+export function computeBoxOptionsSurcharge(
+  boxOptions: BoxOption[] | undefined,
+  selectedOptions: Record<string, string> | undefined
+): number {
+  if (!boxOptions?.length || !selectedOptions) return 0;
+  let total = 0;
+  for (const opt of boxOptions) {
+    const chosenLabel = selectedOptions[opt.name];
+    if (!chosenLabel) continue;
+    const choice = opt.choices.find((c) => c.label === chosenLabel);
+    if (choice) total += choice.price;
+  }
+  return total;
 }
 
 // هل هذا المنتج بوكس مُهيّأ بمحتويات؟
